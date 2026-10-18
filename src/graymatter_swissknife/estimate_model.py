@@ -14,7 +14,9 @@ def estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lo
                    mask_path=None, fixed_parameters=None, adjust_parameter_limits=None, 
                    save_nls_initialization=False,
                    optimization_method='NLS', xgboost_model_path=None, retrain_xgboost=False,
-                   n_cores=-1, force_cpu=False, debug=False):
+                   n_cores=-1, 
+                   compute_error=True,
+                   force_cpu=False, debug=False):
     """
     Estimate the model parameters for a given set of preprocessed signals,
     providing the b-values, diffusion times and low b-values noise map. A mask is optional but highly recommended.
@@ -260,7 +262,14 @@ def estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lo
 
     # Save the model parameters as nifti
     save_estimations_as_nifti(estimations, microstruct_model, powder_average_path, updated_mask_path, out_path, optimization_method)
-
+    
+    # Compute the error if requested
+    if compute_error:
+        from .nls.recompute_estimated_signal import recompute_estimated_signal
+        # Recompute the estimated signal
+        estimated_signal = recompute_estimated_signal(
+            estimations, microstruct_model, acq_param, powder_average_path, updated_mask_path, out_path, n_cores
+        )
 
 if __name__ == '__main__':
     # Parse arguments
@@ -285,6 +294,7 @@ if __name__ == '__main__':
     parser.add_argument('--xgboost_model_path', help='path to the XGBoost model file', required=False, default=None)
     parser.add_argument('--retrain_xgboost', help='retrain the XGBoost model', required=False, action='store_true')
     parser.add_argument('--n_cores', help='number of cores to use for the parallelization', required=False, type=int, default=-1)
+    parser.add_argument('--compute_error', help='boolean to turn on/off error computation', required=False, default=True)
     parser.add_argument('--force_cpu', help='debug mode - GPU low memory', required=False, action='store_true')
     parser.add_argument('--debug', help='debug mode', required=False, action='store_true')
     args = parser.parse_args()
@@ -296,4 +306,6 @@ if __name__ == '__main__':
                    save_nls_initialization=args.save_nls_initialization,
                    optimization_method=args.optimization_method, 
                    xgboost_model_path=args.xgboost_model_path, retrain_xgboost=args.retrain_xgboost,
-                   n_cores=args.n_cores, force_cpu=args.force_cpu, debug=args.debug)
+                   n_cores=args.n_cores, 
+                   compute_error=args.compute_error,
+                   force_cpu=args.force_cpu, debug=args.debug)
