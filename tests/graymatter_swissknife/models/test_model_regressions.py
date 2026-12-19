@@ -291,3 +291,75 @@ def test_pyproject_toml_valid_metadata():
     assert (repo_root / "mkdocs.yml").is_file()
     for dep in ("numpy", "scipy", "nibabel", "tqdm", "joblib", "xgboost", "scikit-learn", "matplotlib"):
         assert dep in proj["dependencies"]
+
+
+def test_sandi_and_sandix_batch_and_single_pass_mse_jacobian():
+    """SANDI & SANDIX batch evaluation and single-pass get_mse_and_jacobian match scalar calls to 1e-14."""
+    b = np.array([1.0, 3.0, 6.0, 10.0, 1.0, 3.0, 6.0, 10.0], dtype=float)
+    delta = np.array([20.0, 20.0, 20.0, 20.0, 45.0, 45.0, 45.0, 45.0], dtype=float)
+    sdelta = np.array([6.0, 6.0, 6.0, 6.0, 12.0, 12.0, 12.0, 12.0], dtype=float)
+    acq = AcquisitionParameters(b, delta, small_delta=sdelta)
+
+    # Batch SANDI (including repeated radii to test unique_r caching)
+    p_sandi = np.array(
+        [
+            [2.5, 0.8, 0.50, 7.0, 0.25],
+            [2.2, 0.9, 0.45, 7.0, 0.30],
+            [2.8, 0.7, 0.60, 11.0, 0.20],
+        ],
+        dtype=float,
+    )
+    batch_s = Sandi.get_signal_batch(p_sandi, acq)
+    for i in range(len(p_sandi)):
+        np.testing.assert_allclose(batch_s[i], Sandi.get_signal(p_sandi[i], acq), rtol=1e-14, atol=1e-14)
+
+    # Batch SANDIX
+    p_sandix = np.array(
+        [
+            [20.0, 2.5, 0.8, 0.55, 7.0, 0.25],
+            [45.0, 2.2, 0.9, 0.50, 7.0, 0.20],
+            [12.0, 2.8, 0.7, 0.60, 11.0, 0.30],
+        ],
+        dtype=float,
+    )
+    batch_sx = Sandix.get_signal_batch(p_sandix, acq)
+    for i in range(len(p_sandix)):
+        np.testing.assert_allclose(batch_sx[i], Sandix.get_signal(p_sandix[i], acq), rtol=1e-14, atol=1e-14)
+
+    # Single-pass get_mse_and_jacobian for Sandi, SandiRiceMean, Sandix, SandixRiceMean
+    for model, params in [
+        (Sandi(), p_sandi[0]),
+        (SandiRiceMean(), np.append(p_sandi[0], 0.02)),
+        (Sandix(), p_sandix[0]),
+        (SandixRiceMean(), np.append(p_sandix[0], 0.02)),
+    ]:
+        y = model.get_signal(params, acq) + 0.01
+        mse, grad = model.get_mse_and_jacobian(params, acq, y)
+        expected_mse = float(np.sum(np.square(model.get_signal(params, acq) - y)))
+        expected_grad = model.get_mse_jacobian(params, acq, y)
+        assert mse == pytest.approx(expected_mse, rel=1e-14, abs=1e-15)
+        np.testing.assert_allclose(grad, expected_grad, rtol=1e-14, atol=1e-15)
+
+
+def test_rician_lut_argmin_matches_exact_hyp1f1():
+    """Fused cubic-Hermite Rician dictionary lookup matches exact hyp1f1 argmin (Numba and NumPy)."""
+    from graymatter_swissknife.nls.gridsearch import (
+        HAS_NUMBA,
+        _rician_argmin_batch,
+        least_square_argmin_rician_corrected,
+    )
+
+    rng = np.random.default_rng(77)
+    sig_dict = rng.uniform(0.02, 0.98, size=(1200, 10))
+    params = rng.uniform(0.1, 10.0, size=(1200, 4))
+    signals = rng.uniform(0.02, 0.98, size=(15, 10))
+    sigmas = rng.uniform(0.005, 0.08, size=(15,))
+
+    ref = np.array(
+        [least_square_argmin_rician_corrected(signals[i], sigmas[i], sig_dict, params, 1) for i in range(15)]
+    )
+    res_np = _rician_argmin_batch(signals, sigmas, sig_dict, params, use_numba=False)
+    np.testing.assert_array_equal(res_np, ref)
+    if HAS_NUMBA:
+        res_nb = _rician_argmin_batch(signals, sigmas, sig_dict, params, use_numba=True)
+        np.testing.assert_array_equal(res_nb, ref)

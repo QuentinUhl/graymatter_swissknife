@@ -18,7 +18,7 @@
 | `dwi_path` | 4D NIfTI (`.nii.gz`) | Preprocessed DWI volumes `(X, Y, Z, N_vol)` |
 | `bvals_path` | 1D text file | $b$-values in **$\text{ms}/\mu\text{m}^2$** (if $> 500$, automatically divided by $1000$ with a warning) |
 | `delta_path` | 1D text file | Diffusion time $\Delta$ per volume in **ms**; every unique $\Delta$ must include at least one $b=0$ volume |
-| `small_delta` | `float` or `None` | Gradient pulse width $\delta$ in **ms** (required for `Smex`, `Sandi`, `Sandix`; optional for `Nexi`) |
+| `small_delta` | `float`, `str` (`.sdelta` path), or `None` | Gradient pulse width $\delta$ in **ms** — pass either a single `float` or a 1D text file with one $\delta$ per volume for multi-$\delta$ protocols (required for `Smex`, `Sandi`, `Sandix`; optional for `Nexi`) |
 | `lowb_noisemap_path` | 3D NIfTI (`.nii.gz`) | Noise standard deviation $\sigma$ estimated via MP-PCA on low-$b$ shells ($b < 2\,\text{ms}/\mu\text{m}^2$); normalized internally by mean $S(b=0)$ |
 | `mask_path` | 3D NIfTI (`.nii.gz`, optional) | Recommended gray matter ROI mask (voxels $> 0$ are processed) |
 

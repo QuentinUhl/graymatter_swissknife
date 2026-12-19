@@ -338,3 +338,89 @@ def test_e2e_estimate_model_xgboost_with_compute_error(tmp_path):
     assert os.path.exists(os.path.join(out_xgb, "nexi_rice_mean_estimated_signal.nii.gz"))
     mse = nib.load(os.path.join(out_xgb, "nexi_rice_mean_mse.nii.gz")).get_fdata()
     assert np.all(np.isfinite(mse[mask]))
+
+
+def test_e2e_multi_small_delta_smex_ricemean(tmp_path):
+    """End-to-end multi-delta protocol passing a .sdelta file to estimate_model('Smex')."""
+    np.random.seed(2026)
+    gt = np.array([25.0, 2.5, 0.8, 0.45])
+    sigma_val = 0.015
+    s0_val = 100.0
+    b_shells = (1.0, 2.5, 5.0, 8.0)
+    timings = [(20.0, 6.0), (45.0, 14.0)]  # Two distinct (Delta, small_delta) pairs
+
+    b_list, delta_list, sdelta_list = [], [], []
+    for d_big, d_small in timings:
+        b_list.append(0.0)
+        delta_list.append(d_big)
+        sdelta_list.append(d_small)
+        for bv in b_shells:
+            for _ in range(2):
+                b_list.append(bv)
+                delta_list.append(d_big)
+                sdelta_list.append(d_small)
+
+    b_all = np.array(b_list, dtype=float)
+    delta_all = np.array(delta_list, dtype=float)
+    sdelta_all = np.array(sdelta_list, dtype=float)
+
+    pa_b = np.array([bv for _ in timings for bv in b_shells], dtype=float)
+    pa_delta = np.array([d_big for d_big, _ in timings for _ in b_shells], dtype=float)
+    pa_sdelta = np.array([d_small for _, d_small in timings for _ in b_shells], dtype=float)
+    acq_pa = AcquisitionParameters(pa_b, pa_delta, small_delta=pa_sdelta)
+    pa_sig = SmexRiceMean().get_signal(np.append(gt, sigma_val), acq_pa)
+
+    vol_shape = (2, 2, 2)
+    mask = np.zeros(vol_shape, dtype=np.uint8)
+    coords = [(0, 0, 0), (0, 0, 1)]
+    for c in coords:
+        mask[c] = 1
+
+    dwi = np.zeros(vol_shape + (len(b_all),), dtype=float)
+    for idx, (bv, dv, sdv) in enumerate(zip(b_all, delta_all, sdelta_all, strict=True)):
+        if bv == 0.0:
+            val = s0_val
+        else:
+            m = np.where((pa_b == bv) & (pa_delta == dv) & (pa_sdelta == sdv))[0][0]
+            val = s0_val * pa_sig[m]
+        for c in coords:
+            dwi[c + (idx,)] = val
+
+    affine = np.eye(4)
+    dwi_path = str(tmp_path / "dwi.nii.gz")
+    bval_path = str(tmp_path / "dwi.bval")
+    delta_path = str(tmp_path / "dwi.delta")
+    sdelta_path = str(tmp_path / "dwi.sdelta")
+    mask_path = str(tmp_path / "mask.nii.gz")
+    noise_path = str(tmp_path / "lowb_noisemap.nii.gz")
+
+    nib.save(nib.Nifti1Image(dwi, affine), dwi_path)
+    nib.save(nib.Nifti1Image(mask, affine), mask_path)
+    nib.save(nib.Nifti1Image(np.full(vol_shape, sigma_val * s0_val), affine), noise_path)
+    np.savetxt(bval_path, b_all, fmt="%.3f")
+    np.savetxt(delta_path, delta_all, fmt="%.3f")
+    np.savetxt(sdelta_path, sdelta_all, fmt="%.3f")
+
+    out_dir = str(tmp_path / "out_multi_sdelta")
+    estimate_model(
+        "Smex",
+        dwi_path,
+        bval_path,
+        delta_path,
+        sdelta_path,
+        noise_path,
+        out_dir,
+        mask_path=mask_path,
+        nls_optimizer="trf",
+        compute_error=True,
+        n_cores=1,
+    )
+
+    assert os.path.exists(os.path.join(out_dir, "powderaverage.sdelta"))
+    np.testing.assert_allclose(np.loadtxt(os.path.join(out_dir, "powderaverage.sdelta")), pa_sdelta)
+    mask_b = mask.astype(bool)
+    for idx, pname in enumerate(["t_ex", "di", "de", "f"]):
+        data = nib.load(os.path.join(out_dir, f"smex_rice_mean_{pname}.nii.gz")).get_fdata()
+        np.testing.assert_allclose(data[mask_b], gt[idx], rtol=5e-2, atol=5e-2)
+    mse = nib.load(os.path.join(out_dir, "smex_rice_mean_mse.nii.gz")).get_fdata()
+    assert np.all(mse[mask_b] < 1e-6)
