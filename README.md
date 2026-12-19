@@ -6,7 +6,7 @@
 [![GitHub top language](https://img.shields.io/github/languages/top/QuentinUhl/graymatter_swissknife?color=lightgray)](#)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/graymatter_swissknife.svg)](https://pypi.org/project/graymatter_swissknife)
 [![CI](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml/badge.svg)](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-teal.svg)](https://quentinuhl.github.io/graymatter_swissknife/)
+[![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-4b5e8a.svg)](https://quentinuhl.github.io/graymatter_swissknife/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 -----
@@ -139,6 +139,12 @@ If you use this package in your research, please consider citing the following p
 
 ### Development of this package
 Quentin Uhl, Tommaso Pavan, Thorsten Feiweier, Gian Franco Piredda and Ileana Jelescu, [Human gray matter microstructure mapped using neurite exchange imaging (NEXI) on a clinical scanner](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.32/130941/Human-gray-matter-microstructure-mapped-using), Imaging Neuroscience, 2025
+
+Quentin Uhl, Tommaso Pavan, Julianna Gerold, Kwok-Shing Chan, Yohan Jun, Shohei Fujita, Aneri Bhatt, Yixin Ma, Qiaochu Wang, Hong-Hsi Lee, Susie Y. Huang, Berkin Bilgic and Ileana Jelescu, [Reduced NEXI protocol for the quantification of human gray matter microstructure on the Connectome 2.0 scanner](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.1380/138917/Reduced-NEXI-protocol-for-the-quantification-of), Imaging Neuroscience, 2026
+
+### Associated Public Datasets (pre-fit dMRI)
+- **Connectome 2.0 NEXI dataset**: [OpenNeuro `ds008771`](https://openneuro.org/datasets/ds008771)
+- **Clinical 3T NEXI & MWF dataset**: [Zenodo `22286444`](https://zenodo.org/records/22286444)
 
 ### Generalized Exchange Model ($GEM$) / Development of this package
 Quentin Uhl, Tommaso Pavan, Inès de Riedmatten, Jasmine Nguyen-Duc, and Ileana Jelescu, [GEM: a unifying model for Gray Matter microstructure](https://www.ismrm.org/24m/), Proc. Intl. Soc. Mag. Reson. Med. 2024.
