@@ -1,5 +1,10 @@
 # Changelog & Migration Guide
 
+## v2.0.1
+
+- Embedded the updated gray matter models overview diagram (`gm_models.png`) in `README.md` and switched README image links to absolute raw GitHub URLs so both the logo and diagram render cleanly on PyPI and GitHub.
+- Added `actions/configure-pages@v5` to the MkDocs deployment workflow.
+
 ## v2.0.0
 
 ### Highlights
