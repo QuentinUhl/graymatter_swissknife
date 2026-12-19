@@ -86,13 +86,11 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `seed` (Optional): Integer random seed for bit-for-bit reproducible grid-search jitter and NLS border restarts (invariant to `n_cores`).
 
-`b0_threshold`, `b_tol` (Optional): Tolerances in $\text{ms}/\mu\text{m}^2$ (defaults `0.01` and `0.05`) for identifying $b=0$ volumes and clustering slightly jittered shells (warnings are emitted whenever any $b > 0$ volume is merged into $b=0$ or distinct $b$-values are grouped); set to `0.0` for exact equality.
-
 `n_cores`: Number of cores to use for the parallelization. If -1, all available cores are used. The default is -1.
 
 `debug`: Debug mode. The default is False.
 
-**Command-line interface:** After installation, you can also run estimations directly from the shell via `gmsk estimate ...`, `gmsk estimate-noiseless ...`, or `gmsk powder-average ...` (or `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`).
+**Command-line interface:** After installation, you can also run commands directly from the shell via `gmsk estimate ...`, `gmsk estimate-noiseless ...`, `gmsk powder-average ...`, or `gmsk clean-bvals ...` (or `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`).
 
 > **Compute requirements & NLS vs. XGBoost**
 >

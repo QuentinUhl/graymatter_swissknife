@@ -16,16 +16,27 @@
 | Argument | Format | Units / Notes |
 | :--- | :--- | :--- |
 | `dwi_path` | 4D NIfTI (`.nii.gz`) | Preprocessed DWI volumes `(X, Y, Z, N_vol)` |
-| `bvals_path` | 1D text file | $b$-values in **$\text{ms}/\mu\text{m}^2$** (if $> 100$, automatically divided by $1000$ with a warning). Volumes with $b \le$ `b0_threshold` (`0.01`) are treated as $b=0$ (with a warning if any $b > 0$ is included), and jittered shells within `b_tol` (`0.05`) are grouped automatically with a warning (set `b_tol=0.0` for exact equality). |
+| `bvals_path` | 1D text file | $b$-values in **$\text{ms}/\mu\text{m}^2$** (exact `b == 0` and exact shell grouping; if $> 100$, automatically divided by $1000$ with a warning). For jittered scanner `.bval` files, preprocess them explicitly with `clean_bvalues(...)` / `gmsk clean-bvals` first. |
 | `delta_path` | 1D text file | Diffusion time $\Delta$ per volume in **ms**; every unique $\Delta$ must include at least one $b=0$ volume |
 | `small_delta` | `float`, `str` (`.sdelta` path), or `None` | Gradient pulse width $\delta$ in **ms** — pass either a single `float` or a 1D text file with one $\delta$ per volume for multi-$\delta$ protocols (required for `Smex`, `Sandi`, `Sandix`; optional for `Nexi`) |
 | `lowb_noisemap_path` | 3D NIfTI (`.nii.gz`) | Noise standard deviation $\sigma$ estimated via MP-PCA on low-$b$ shells ($b < 2\,\text{ms}/\mu\text{m}^2$); normalized internally by mean $S(b=0)$ |
 | `mask_path` | 3D NIfTI (`.nii.gz`, optional) | Recommended gray matter ROI mask (voxels $> 0$ are processed) |
 
-!!! warning "Be Careful with `b0_threshold` and `b_tol`"
-    By default, volumes with $b \le 0.01\,\text{ms}/\mu\text{m}^2$ (`10 s/mm²`) are treated as $b = 0$ reference images (`b0_threshold=0.01`) to accommodate scanner imaging/crusher cross-terms (e.g. nominal $b = 5\text{–}10\,\text{s/mm}^2$), and distinct non-zero shells within `b_tol=0.05` $\text{ms}/\mu\text{m}^2$ are grouped together.
-    **Whenever any $b > 0$ volume is absorbed into $b = 0$ or distinct $b$-values are merged into a shell, a warning is emitted listing the exact affected values.**
-    If your protocol includes genuine ultra-low-$b$ shells (e.g. IVIM / CSF-sensitive acquisitions) or closely spaced shells, explicitly set `b0_threshold=0.0` and/or `b_tol=0.0` so that $S_0$ normalization is never biased.
+!!! tip "Cleaning Jittered Scanner `.bval` Files (`clean_bvalues`)"
+    `powder_average` and `normalize_sigma` intentionally require **exact** $b = 0$ and exact unique shell values — they never silently merge shells or absorb non-zero $b$-values into $b = 0$.
+    If your scanner produces slightly jittered $b$-values (e.g. $b = 5\,\text{s/mm}^2$ for nominal $b = 0$, or $995 / 1000 / 1005\,\text{s/mm}^2$), create and inspect a cleaned `.bval` file beforehand using `clean_bvalues`:
+
+    ```python
+    from graymatter_swissknife import clean_bvalues
+
+    clean_bvalues("sub-01_dwi.bval", "sub-01_dwi_clean.bval", b0_threshold=0.01, b_tol=0.05)
+    ```
+
+    Or from the command line:
+
+    ```console
+    gmsk clean-bvals sub-01_dwi.bval sub-01_dwi_clean.bval --b0_threshold 0.01 --b_tol 0.05
+    ```
 
 !!! warning "Low-$b$ Noise Map for Rician Correction"
     Always compute `lowb_noisemap_path` on the **low-$b$ subset** ($b < 2\,\text{ms}/\mu\text{m}^2$) where the signal is well above the noise floor. Including very high $b$-values in MP-PCA underestimates $\sigma$ due to Rician bias, which degrades Rician mean correction.

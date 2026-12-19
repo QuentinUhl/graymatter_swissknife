@@ -474,10 +474,10 @@ def test_chunked_nls_and_seed_reproducibility():
     np.testing.assert_array_equal(x0_1c, x0_2c)
 
 
-def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
-    """powder_average & normalize_sigma auto-convert s/mm², group b<=b0_threshold, and cluster shells within b_tol."""
+def test_clean_bvalues_and_exact_powder_average(tmp_path):
+    """clean_bvalues snaps jittered s/mm² shells into a clean .bval file; powder_average stays exact."""
     import nibabel as nib
-    from graymatter_swissknife.powderaverage.powderaverage import normalize_sigma, powder_average
+    from graymatter_swissknife.powderaverage.powderaverage import clean_bvalues, normalize_sigma, powder_average
 
     # Synthetic 2x2x2 volume with s/mm² jittered b-values: b0={0, 5}, b1={995, 1005}, b2={2990, 3010}
     bvals = np.array([0.0, 5.0, 995.0, 1005.0, 2990.0, 3010.0], dtype=float)
@@ -493,27 +493,30 @@ def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
 
     dwi_p = str(tmp_path / "dwi.nii.gz")
     bval_p = str(tmp_path / "dwi.bval")
+    clean_bval_p = str(tmp_path / "dwi_clean.bval")
     delta_p = str(tmp_path / "dwi.delta")
     noise_p = str(tmp_path / "noise.nii.gz")
-    out_dir = tmp_path / "out"
-    out_dir.mkdir(exist_ok=True)
-    out_p = str(out_dir)
+    out_raw = tmp_path / "out_raw"
+    out_raw.mkdir(exist_ok=True)
+    out_clean = tmp_path / "out_clean"
+    out_clean.mkdir(exist_ok=True)
     nib.save(nib.Nifti1Image(dwi, np.eye(4)), dwi_p)
     nib.save(nib.Nifti1Image(noisemap, np.eye(4)), noise_p)
     np.savetxt(bval_p, bvals)
     np.savetxt(delta_p, deltas)
 
-    import warnings
+    # Raw powder_average does NOT silently merge jittered shells (still auto-converts s/mm² with warning)
+    with pytest.warns(UserWarning, match="s/mm"):
+        _, pa_b_raw_path, _, _ = powder_average(dwi_p, bval_p, delta_p, None, str(out_raw))
+    assert len(np.loadtxt(pa_b_raw_path)) == 5  # 0.005, 0.995, 1.005, 2.990, 3.010 kept distinct!
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        pa_path, pa_b_path, pa_d_path, _ = powder_average(
-            dwi_p, bval_p, delta_p, None, out_p, b0_threshold=0.01, b_tol=0.05
-        )
-    msgs = [str(w.message) for w in caught]
-    assert any("s/mm" in m for m in msgs)
-    assert any("b0_threshold" in m for m in msgs)
-    assert any("b_tol" in m for m in msgs)
+    # Explicit clean_bvalues converts s/mm² -> ms/µm², snaps 5 -> 0, and groups shells cleanly
+    with pytest.warns(UserWarning, match="s/mm"):
+        clean_bvalues(bval_p, clean_bval_p, b0_threshold=0.01, b_tol=0.05)
+    np.testing.assert_allclose(np.loadtxt(clean_bval_p), [0.0, 0.0, 1.0, 1.0, 3.0, 3.0], atol=1e-4)
+
+    # Cleaned bvals feed seamlessly into exact powder_average and normalize_sigma (no warnings!)
+    pa_path, pa_b_path, _, _ = powder_average(dwi_p, clean_bval_p, delta_p, None, str(out_clean))
     pa_b = np.loadtxt(pa_b_path)
     pa_img = nib.load(pa_path).get_fdata()
     assert pa_b.shape == (2,)
@@ -521,40 +524,25 @@ def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
     np.testing.assert_allclose(pa_img[..., 0], 0.6, atol=1e-6)
     np.testing.assert_allclose(pa_img[..., 1], 0.2, atol=1e-6)
 
-    with warnings.catch_warnings(record=True) as caught_sig:
-        warnings.simplefilter("always")
-        sig_path = normalize_sigma(dwi_p, noise_p, bval_p, out_p, b0_threshold=0.01)
-    sig_msgs = [str(w.message) for w in caught_sig]
-    assert any("s/mm" in m for m in sig_msgs)
-    assert any("b0_threshold" in m for m in sig_msgs)
-    norm_sig = nib.load(sig_path).get_fdata()
-    np.testing.assert_allclose(norm_sig, 0.02, atol=1e-6)
+    sig_path = normalize_sigma(dwi_p, noise_p, clean_bval_p, str(out_clean))
+    np.testing.assert_allclose(nib.load(sig_path).get_fdata(), 0.02, atol=1e-6)
 
 
-def test_cli_dispatcher_and_new_flags():
-    """Unified `gmsk` dispatcher and `--seed` / `--b0_threshold` / `--b_tol` CLI flags work cleanly."""
+def test_cli_dispatcher_and_new_flags(tmp_path):
+    """Unified `gmsk` dispatcher (`--version`, `--help`, `clean-bvals`) and `--seed` flag work cleanly."""
     from graymatter_swissknife.__main__ import main as gmsk_main
 
     assert gmsk_main(["--version"]) == 0
     assert gmsk_main(["--help"]) == 0
     assert gmsk_main(["unknown-cmd"]) == 2
 
+    in_b = tmp_path / "in.bval"
+    out_b = tmp_path / "out.bval"
+    np.savetxt(in_b, [0.0, 0.005, 0.995, 1.005])
+    assert gmsk_main(["clean-bvals", str(in_b), str(out_b), "--b0_threshold", "0.01", "--b_tol", "0.05"]) == 0
+    np.testing.assert_allclose(np.loadtxt(out_b), [0.0, 0.0, 1.0, 1.0], atol=1e-4)
+
     args = build_est_parser().parse_args(
-        [
-            "Smex",
-            "dwi.nii.gz",
-            "dwi.bval",
-            "dwi.delta",
-            "noise.nii.gz",
-            "out_dir",
-            "--seed",
-            "42",
-            "--b0_threshold",
-            "0.02",
-            "--b_tol",
-            "0.0",
-        ]
+        ["Smex", "dwi.nii.gz", "dwi.bval", "dwi.delta", "noise.nii.gz", "out_dir", "--seed", "42"]
     )
     assert args.seed == 42
-    assert args.b0_threshold == pytest.approx(0.02)
-    assert args.b_tol == pytest.approx(0.0)

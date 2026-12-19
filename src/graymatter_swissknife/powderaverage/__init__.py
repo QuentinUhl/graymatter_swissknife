@@ -1,1 +1,1 @@
-from .powderaverage import powder_average, save_data_as_npz, normalize_sigma
+from .powderaverage import clean_bvalues, normalize_sigma, powder_average, save_data_as_npz

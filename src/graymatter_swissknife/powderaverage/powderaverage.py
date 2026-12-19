@@ -47,61 +47,78 @@ def _normalize_bvalues_units(bvalues):
     return bvals
 
 
-def _cluster_nonzero_shells(bvalues, mask, b_tol=0.05):
-    """Group nonzero b-values within `b_tol` (ms/µm²) into shells.
+def clean_bvalues(bvals_path, out_bvals_path, b0_threshold=0.01, b_tol=0.05):
+    """Snap jittered scanner b-values into clean nominal shells and write a new `.bval` file.
 
-    Returns a list of `(mean_b, selection_mask)` tuples sorted by ascending `mean_b`.
+    Use this optional preprocessing helper **before** calling `estimate_model` when raw
+    scanner b-values contain minor imaging/crusher cross-term jitter (e.g. `b = 5 s/mm²`
+    for nominal `b = 0`, or `995 / 1000 / 1005 s/mm²` for a `b = 1 ms/µm²` shell).
+    The main `powder_average` and `normalize_sigma` pipelines perform exact `b == 0` and
+    `np.unique(b)` matching without silent merging.
+
+    Parameters
+    ----------
+    bvals_path : str
+        Path to the input 1D `.bval` text file (in `ms/µm²`; converted from `s/mm²` if max > 100).
+    out_bvals_path : str
+        Path where the cleaned `.bval` file (in `ms/µm²`) will be written.
+    b0_threshold : float, optional
+        Volumes with `b <= b0_threshold` (in `ms/µm²`) are snapped to `0.0`. Set to `0.0`
+        to keep only exact zeros as `b = 0`. Default is `0.01` (`10 s/mm²`).
+    b_tol : float, optional
+        Maximum spread (in `ms/µm²`) within which distinct nonzero b-values are grouped
+        to their cluster mean. Set to `0.0` to disable shell grouping. Default is `0.05`.
+
+    Returns
+    -------
+    out_bvals_path : str
+        Path to the saved cleaned `.bval` file.
     """
-    unique_b = np.sort(np.unique(bvalues[mask]))
-    if unique_b.size == 0:
-        return []
-    if b_tol is None or b_tol <= 0.0:
-        return [(float(b), mask & (bvalues == b)) for b in unique_b]
+    bvalues = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
+    cleaned = bvalues.copy()
 
-    clusters = []
-    anchor = unique_b[0]
-    current = [anchor]
-    for b in unique_b[1:]:
-        if (b - anchor) <= b_tol:
-            current.append(b)
-        else:
-            clusters.append(current)
-            anchor = b
-            current = [b]
-    clusters.append(current)
-
-    shells = []
-    for cl in clusters:
-        sel = mask & (bvalues >= cl[0]) & (bvalues <= cl[-1])
-        mean_b = float(np.mean(bvalues[sel]))
-        if len(cl) > 1:
-            warnings.warn(
-                f"Grouping distinct b-values {np.round(cl, 4).tolist()} ms/µm² into a single shell "
-                f"(mean b={mean_b:.4f} ms/µm², b_tol={b_tol}). Set b_tol=0.0 to disable shell grouping.",
-                stacklevel=3,
-            )
-            logging.warning(
-                f"Grouped distinct b-values {np.round(cl, 4).tolist()} ms/µm² into shell b={mean_b:.4f} ms/µm² "
-                f"(b_tol={b_tol})."
-            )
-        shells.append((mean_b, sel))
-    return shells
-
-
-def _warn_if_nonzero_b0(bvalues, is_b0, b0_threshold):
-    """Emit an explicit warning whenever nonzero b-values (0 < b <= b0_threshold) are treated as b=0."""
-    nonzero_b0 = np.sort(np.unique(bvalues[is_b0 & (bvalues > 0.0)]))
+    # Snap near-zero b-values to exact 0.0
+    is_b0 = cleaned <= float(b0_threshold)
+    nonzero_b0 = np.sort(np.unique(cleaned[is_b0 & (cleaned > 0.0)]))
     if nonzero_b0.size > 0:
-        warnings.warn(
-            f"Non-zero b-values {np.round(nonzero_b0, 4).tolist()} ms/µm² are <= b0_threshold ({b0_threshold} ms/µm²) "
-            "and are being treated as b=0 reference volumes for S0 normalization. "
-            "If these are genuine low-b diffusion shells, pass b0_threshold=0.0.",
-            stacklevel=3,
+        logging.info(
+            f"clean_bvalues: snapping {int(np.sum(is_b0 & (cleaned > 0.0)))} volume(s) with "
+            f"b={np.round(nonzero_b0, 4).tolist()} ms/µm² (<= {b0_threshold}) to 0.0."
         )
-        logging.warning(
-            f"Treating non-zero b-values {np.round(nonzero_b0, 4).tolist()} ms/µm² as b=0 "
-            f"(b0_threshold={b0_threshold} ms/µm²). Set b0_threshold=0.0 to require exact b=0."
-        )
+        cleaned[is_b0] = 0.0
+
+    # Group jittered nonzero shells within b_tol to their cluster mean
+    nonzero_mask = cleaned > 0.0
+    if b_tol is not None and b_tol > 0.0 and np.any(nonzero_mask):
+        unique_b = np.sort(np.unique(cleaned[nonzero_mask]))
+        clusters = []
+        anchor = unique_b[0]
+        current = [anchor]
+        for b in unique_b[1:]:
+            if (b - anchor) <= b_tol:
+                current.append(b)
+            else:
+                clusters.append(current)
+                anchor = b
+                current = [b]
+        clusters.append(current)
+
+        for cl in clusters:
+            sel = nonzero_mask & (cleaned >= cl[0]) & (cleaned <= cl[-1])
+            mean_b = float(np.mean(cleaned[sel]))
+            if len(cl) > 1:
+                logging.info(
+                    f"clean_bvalues: grouping {np.round(cl, 4).tolist()} ms/µm² -> {mean_b:.4f} ms/µm² "
+                    f"({int(np.sum(sel))} volumes, b_tol={b_tol})."
+                )
+            cleaned[sel] = mean_b
+
+    out_dir = os.path.dirname(os.path.abspath(out_bvals_path))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    np.savetxt(out_bvals_path, cleaned, fmt='%.4f')
+    logging.info(f"clean_bvalues: wrote cleaned b-values to {out_bvals_path}")
+    return out_bvals_path
 
 
 def powder_average(
@@ -111,8 +128,6 @@ def powder_average(
     mask_path,
     out_path,
     small_delta=None,
-    b0_threshold=0.01,
-    b_tol=0.05,
     debug=False,
 ):
     """
@@ -138,14 +153,6 @@ def powder_average(
         Path to the output folder.
     debug : bool, optional
         If True, print debug information. The default is False.
-    b0_threshold : float, optional
-        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
-        Default is `0.01` (10 s/mm²), accommodating minor scanner cross-term jitter while
-        emitting a warning whenever any volume with `0 < b <= b0_threshold` is merged into b=0.
-        Set to `0.0` to require exact `b == 0`.
-    b_tol : float, optional
-        Tolerance (in ms/µm²) for grouping slightly jittered nonzero b-values into the
-        same shell. Set to `0.0` for exact equality grouping. Default is `0.05`.
 
     Returns
     -------
@@ -190,8 +197,7 @@ def powder_average(
         aff, hdr = dwi_image_nii.affine, dwi_image_nii.header
         deltavalues = np.loadtxt(delta_path).astype(float)
         bvalues = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
-        is_b0 = bvalues <= float(b0_threshold)
-        _warn_if_nonzero_b0(bvalues, is_b0, b0_threshold)
+        is_b0 = bvalues == 0.0
         nonzero_mask = ~is_b0
         # Initialize powder average image, b-values and diffusion times
         pa_image = []
@@ -201,11 +207,15 @@ def powder_average(
 
         if sdeltavalues is None:
             for delta in np.unique(deltavalues):
-                # Find b0s
+                # Find exact b=0 volumes
                 b0_selection = (deltavalues == delta) & is_b0
                 nb_of_b0 = int(np.sum(b0_selection))
                 if nb_of_b0 == 0:
-                    raise ValueError(f"No b=0 volume found (b <= {b0_threshold} ms/µm²) for Delta={delta} ms.")
+                    raise ValueError(
+                        f"No exact b=0 volume found for Delta={delta} ms. "
+                        "If your scanner introduces minor b-value jitter (e.g. b=5 s/mm²), "
+                        "clean the .bval file first with `clean_bvalues(...)` or `gmsk clean-bvals`."
+                    )
                 # Compute the mean of all b0 images to have one unique b0 image
                 if nb_of_b0 > 1:
                     b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
@@ -219,15 +229,16 @@ def powder_average(
                 pa_image.append((~np.isnan(b0_image)).astype(float))
                 pa_b.append(0.0)
                 pa_delta.append(delta)
-                # Group nonzero b-values per diffusion time (with optional tolerance b_tol)
+                # Sort the unique (non-zero) b-values per diffusion time
                 timing_sel = (deltavalues == delta) & nonzero_mask
-                for mean_b, selection in _cluster_nonzero_shells(bvalues, timing_sel, b_tol=b_tol):
+                for b in np.sort(np.unique(bvalues[timing_sel])):
+                    selection = timing_sel & (bvalues == b)
                     norm_image = np.mean(dwi_image[..., selection], axis=-1)
                     # Compute the normalization inside the mask
                     norm_image = np.divide(norm_image, b0_image)
                     # Add all features to the lists
                     pa_image.append(norm_image)
-                    pa_b.append(mean_b)
+                    pa_b.append(float(b))
                     pa_delta.append(delta)
         else:
             assert len(sdeltavalues) == len(bvalues), (
@@ -242,7 +253,9 @@ def powder_average(
                 nb_of_b0 = int(np.sum(b0_selection))
                 if nb_of_b0 == 0:
                     raise ValueError(
-                        f"No b=0 volume found (b <= {b0_threshold} ms/µm²) for Delta={delta} ms, small_delta={sdelta} ms."
+                        f"No exact b=0 volume found for Delta={delta} ms, small_delta={sdelta} ms. "
+                        "If your scanner introduces minor b-value jitter, clean the .bval file first "
+                        "with `clean_bvalues(...)` or `gmsk clean-bvals`."
                     )
                 if nb_of_b0 > 1:
                     b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
@@ -255,10 +268,11 @@ def powder_average(
                 pa_delta.append(delta)
                 pa_sdelta.append(sdelta)
                 timing_sel = (deltavalues == delta) & (sdeltavalues == sdelta) & nonzero_mask
-                for mean_b, selection in _cluster_nonzero_shells(bvalues, timing_sel, b_tol=b_tol):
+                for b in np.sort(np.unique(bvalues[timing_sel])):
+                    selection = timing_sel & (bvalues == b)
                     norm_image = np.divide(np.mean(dwi_image[..., selection], axis=-1), b0_image)
                     pa_image.append(norm_image)
-                    pa_b.append(mean_b)
+                    pa_b.append(float(b))
                     pa_delta.append(delta)
                     pa_sdelta.append(sdelta)
         # Convert the list of powder averaged images into numpy array
@@ -322,7 +336,7 @@ def powder_average(
     return powder_average_filename, updated_bvals_path, updated_delta_path, updated_mask_path
 
 
-def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=0.01):
+def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
     """
     Normalize the noisemap by the b0 image
 
@@ -336,9 +350,6 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_thres
         Path to the b-values file
     out_path : str
         Path to the output folder
-    b0_threshold : float, optional
-        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
-        Default is `0.01` (10 s/mm²); emits a warning if any `0 < b <= b0_threshold` volume is included.
 
     Returns
     -------
@@ -352,10 +363,13 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_thres
         noisemap_nii = nib.load(lowb_noisemap_path)
         bval = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
         aff, hdr = noisemap_nii.affine, noisemap_nii.header
-        b0_mask = bval <= float(b0_threshold)
+        b0_mask = bval == 0.0
         if not np.any(b0_mask):
-            raise ValueError(f"No b=0 volume found (b <= {b0_threshold} ms/µm²) in {bvals_path}.")
-        _warn_if_nonzero_b0(bval, b0_mask, b0_threshold)
+            raise ValueError(
+                f"No exact b=0 volume found in {bvals_path}. "
+                "If your scanner introduces minor b-value jitter, clean the .bval file first "
+                "with `clean_bvalues(...)` or `gmsk clean-bvals`."
+            )
         b0 = dwi_nii.get_fdata()[..., b0_mask]
         b0 = np.mean(b0, axis=-1)
         # Load the noisemap

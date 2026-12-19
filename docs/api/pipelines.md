@@ -12,6 +12,8 @@ High-level NIfTI estimation pipelines, powder-averaging helpers, and the paralle
 
 ::: graymatter_swissknife.compute_powder_average.compute_powder_average
 
+::: graymatter_swissknife.powderaverage.powderaverage.clean_bvalues
+
 ## Low-Level NLS & Diagnostics
 
 ::: graymatter_swissknife.nls.nls.nls_parallel

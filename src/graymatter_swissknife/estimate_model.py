@@ -34,8 +34,6 @@ def estimate_model(
     n_cores=-1,
     compute_error=True,
     force_cpu=False,
-    b0_threshold=0.01,
-    b_tol=0.05,
     seed=None,
     debug=False,
 ):
@@ -100,14 +98,10 @@ def estimate_model(
         mask_path,
         out_path,
         small_delta=small_delta,
-        b0_threshold=b0_threshold,
-        b_tol=b_tol,
         debug=debug,
     )
     # NEXI with Rician Mean correction
-    normalized_sigma_filename = normalize_sigma(
-        dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=b0_threshold
-    )
+    normalized_sigma_filename = normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path)
     powder_average_signal_npz_filename = save_data_as_npz(
         powder_average_path,
         updated_bvals_path,
@@ -436,20 +430,6 @@ def _build_arg_parser():
     )
     parser.add_argument('--force_cpu', help='debug mode - GPU low memory', required=False, action='store_true')
     parser.add_argument(
-        '--b0_threshold',
-        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.01; 0.0 for exact b=0)',
-        required=False,
-        type=float,
-        default=0.01,
-    )
-    parser.add_argument(
-        '--b_tol',
-        help='shell grouping tolerance in ms/µm² (default: 0.05; 0 for exact equality)',
-        required=False,
-        type=float,
-        default=0.05,
-    )
-    parser.add_argument(
         '--seed',
         help='random seed for reproducible grid jitter and NLS restarts',
         required=False,
@@ -481,8 +461,6 @@ def main(argv=None):
         n_cores=args.n_cores,
         compute_error=args.compute_error,
         force_cpu=args.force_cpu,
-        b0_threshold=args.b0_threshold,
-        b_tol=args.b_tol,
         seed=args.seed,
         debug=args.debug,
     )
