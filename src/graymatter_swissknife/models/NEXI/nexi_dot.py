@@ -1,9 +1,10 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .functions.scipy_nexi_dot import (
-    nexi_dot_signal_from_vector,
     nexi_dot_jacobian_from_vector,
     nexi_dot_optimized_mse_jacobian,
+    nexi_dot_signal_batch,
+    nexi_dot_signal_from_vector,
 )
 
 
@@ -47,6 +48,11 @@ class NexiDot(MicroStructModel):
     def get_signal(cls, parameters, acq_parameters):
         """Get signal from single Ground Truth."""
         return nexi_dot_signal_from_vector(parameters, acq_parameters.b, acq_parameters.td)
+
+    @classmethod
+    def get_signal_batch(cls, parameters_batch, acq_parameters):
+        """Fast exact batched signal evaluation for dictionary / grid search."""
+        return nexi_dot_signal_batch(parameters_batch, acq_parameters.b, acq_parameters.td)
 
     @classmethod
     def get_jacobian(cls, parameters, acq_parameters):

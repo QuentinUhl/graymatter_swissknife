@@ -1,10 +1,11 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .functions.scipy_smex import (
-    smex_signal_from_vector,
+    smex_jacobian_concatenated_from_vector,
     smex_jacobian_from_vector,
     smex_optimized_mse_jacobian,
     smex_signal_batch,
+    smex_signal_from_vector,
 )
 from .functions import scipy_smex_legacy as _legacy
 
@@ -76,6 +77,22 @@ class Smex(MicroStructModel):
 
     def get_hessian(self, parameters, acq_parameters):
         return None
+
+    def get_mse_and_jacobian(self, parameters, acq_parameters, signal_gt):
+        """Compute scalar MSE and its analytical gradient in a single pass."""
+        if self._use_legacy():
+            s, jac = _legacy.smex_jacobian_concatenated_from_vector(parameters, acq_parameters)
+        else:
+            s, jac = smex_jacobian_concatenated_from_vector(parameters, acq_parameters)
+        diff = s - signal_gt
+        mse = float(np.sum(np.square(diff)))
+        if acq_parameters.ndim == 1:
+            grad = np.sum(2.0 * jac * diff[..., None], axis=0)
+        elif acq_parameters.ndim == 2:
+            grad = np.sum(2.0 * jac * diff[..., None], axis=(0, 1))
+        else:
+            raise NotImplementedError
+        return mse, grad
 
     def get_mse_jacobian(self, parameters, acq_parameters, signal_gt):
         """Get jacobian of Mean Square Error from single Ground Truth."""

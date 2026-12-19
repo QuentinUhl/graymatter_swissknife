@@ -110,12 +110,17 @@ def find_nls_initialization(
             )
         initial_gt = np.hstack((initial_gt, np.array([sigma]).T))
     else:
-        initial_gt = np.array(
-            Parallel(n_jobs=n_cores)(
-                delayed(least_square_argmin)(signal[i], signal_dict, parameters, acq_param.ndim)
-                for i in tqdm(range(nb_estimates))
-            )
-        )
+        # Exact chunked BLAS argmin: argmin_j ||s_i - d_j||^2 = argmin_j (||d_j||^2 - 2 s_i . d_j)
+        sig_2d = np.asarray(signal, dtype=np.float64).reshape(nb_estimates, -1)
+        dict_2d = np.asarray(signal_dict, dtype=np.float64).reshape(len(parameters), -1)
+        dict_norm2 = np.sum(dict_2d * dict_2d, axis=1)
+        best_idx = np.empty(nb_estimates, dtype=np.intp)
+        chunk = 1024
+        for i0 in range(0, nb_estimates, chunk):
+            i1 = min(i0 + chunk, nb_estimates)
+            scores = dict_norm2[None, :] - 2.0 * (sig_2d[i0:i1] @ dict_2d.T)
+            best_idx[i0:i1] = np.argmin(scores, axis=1)
+        initial_gt = parameters[best_idx].copy()
     if debug:
         logging.info(f'initial_gt shape : {initial_gt.shape}')
 

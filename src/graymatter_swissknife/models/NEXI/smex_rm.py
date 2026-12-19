@@ -79,8 +79,8 @@ class SmexRiceMean(MicroStructModel):
     def get_hessian(self, parameters, acq_parameters):
         return None
 
-    def get_mse_jacobian(self, parameters, acq_parameters, signal_gt):
-        """Get jacobian of Mean Square Error from single Ground Truth."""
+    def get_mse_and_jacobian(self, parameters, acq_parameters, signal_gt):
+        """Compute scalar MSE and its analytical gradient in a single pass."""
         if self._use_legacy():
             nexi_fp_signal_vec, nexi_fp_vec_jac = _legacy.smex_jacobian_concatenated_from_vector(
                 parameters[:-1], acq_parameters
@@ -92,14 +92,21 @@ class SmexRiceMean(MicroStructModel):
         nexi_fp_rm_signal_vec, nexi_fp_rm_vec_jac = rice_mean_and_jacobian(
             nexi_fp_signal_vec, parameters[-1], dnu=nexi_fp_vec_jac
         )
+        diff = nexi_fp_rm_signal_vec - signal_gt
+        mse = float(np.sum(np.square(diff)))
         if acq_parameters.ndim == 1:
-            mse_jacobian = np.sum(2 * nexi_fp_rm_vec_jac * broad5(nexi_fp_rm_signal_vec - signal_gt), axis=0)
+            mse_jacobian = np.sum(2 * nexi_fp_rm_vec_jac * broad5(diff), axis=0)
         elif acq_parameters.ndim == 2:
-            mse_jacobian = np.sum(2 * nexi_fp_rm_vec_jac * broad5(nexi_fp_rm_signal_vec - signal_gt), axis=(0, 1))
+            mse_jacobian = np.sum(2 * nexi_fp_rm_vec_jac * broad5(diff), axis=(0, 1))
         else:
             raise NotImplementedError
         # Turn last parameter jacobian to 0 to avoid updates
         mse_jacobian[..., -1] = np.zeros_like(mse_jacobian[..., -1])
+        return mse, mse_jacobian
+
+    def get_mse_jacobian(self, parameters, acq_parameters, signal_gt):
+        """Get jacobian of Mean Square Error from single Ground Truth."""
+        _, mse_jacobian = self.get_mse_and_jacobian(parameters, acq_parameters, signal_gt)
         return mse_jacobian
 
 

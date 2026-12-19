@@ -4,6 +4,9 @@
 
 ### Highlights
 
+- **Fast exact `NEXI` & `NEXI-Dot` solver (machine-precision Gauss–Legendre)**:
+    - Replaced adaptive Python `quad_vec` with 32-point Gauss–Legendre quadrature (`nexi_fast.py`), matching `quad_vec(epsabs=1e-14)` to **`< 1e-15`** (signal) and **`< 1e-14`** (Jacobian) up to $b = 25\,\text{ms}/\mu\text{m}^2$.
+    - **~50–60× faster** in pure NumPy and **~140–370× faster** with optional `numba` (~15 ms vs ~20 s for the 11,520-point grid search dictionary), plus single-pass `jac=True` in `L-BFGS-B` across `Nexi`, `Smex`, and their `*RiceMean` variants.
 - **Fast exact `SMEX` solver (now default)**:
     - Detailed-balance Pulse-1 symmetrization + 4th-order Commutator-Free Magnus (`CF4:2`) integration + exact analytical Fréchet Jacobian in `smex_fast.py`.
     - ~30–50× faster in pure NumPy and ~150–270× faster with optional `numba` (`pip install "graymatter_swissknife[fast]"`).

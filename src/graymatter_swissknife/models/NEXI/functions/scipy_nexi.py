@@ -15,6 +15,12 @@ https://doi.org/10.1162/imag_a_00104
 import numpy as np
 import scipy.integrate
 
+from .nexi_fast import (
+    nexi_fast_batch,
+    nexi_fast_signal,
+    nexi_fast_signal_and_jacobian,
+)
+
 # utilitary functions for jacobian, hessian and MSE jacobian
 broad4 = lambda matrix: np.tile(matrix[..., np.newaxis], 4)
 broad4T = lambda matrix: np.repeat(matrix[..., np.newaxis, :], 4, -2)  # Use only on jacobians !
@@ -52,7 +58,7 @@ def M(x, b, t, tex, Di, De, Dp, f):
 
 def nexi_signal(tex, Di, De, Dp, f, b, t):
     """
-    The NEXI signal
+    The NEXI signal (exact 32-point Gauss-Legendre quadrature, < 1e-15 vs quad_vec).
     :param tex: the exchange time
     :param Di: the intra-neurite diffusivity
     :param De: the extra-neurite diffusivity
@@ -62,10 +68,12 @@ def nexi_signal(tex, Di, De, Dp, f, b, t):
     :param t: the diffusion time
     :return: the Neurite Exchange Imaging signal
     """
-    if tex == 0:
-        return np.ones_like(b)
-    else:
-        return scipy.integrate.quad_vec(lambda x: M(x, b, t, tex, Di, De, Dp, f), 0, 1, epsabs=1e-14)[0]
+    return nexi_fast_signal(tex, Di, De, Dp, f, b, t)
+
+
+def nexi_signal_batch(params, b, t):
+    """Batched exact NEXI signal evaluation for `params` of shape (P, 4) = [tex, Di, De, f]."""
+    return nexi_fast_batch(params, b, t)
 
 
 nexi_signal_from_vector = lambda param, b, t: nexi_signal(
@@ -144,14 +152,14 @@ def nexi_jacobian(tex, Di, De, Dp, f, b, t):
     :return: the Neurite Exchange Imaging jacobian
     """
     if tex == 0:
-        nexi_jacobian_array = broad4(np.ones_like(b))
+        nexi_jacobian_array = broad4(np.ones_like(b, dtype=float))
         nexi_jacobian_array[..., 0] = -np.divide(f * Di * b / 3 + (1 - f) * Dp * b, t)
         nexi_jacobian_array[..., 1] = -b * f / 3
         nexi_jacobian_array[..., 2] = -b * (1 - f)
         nexi_jacobian_array[..., 3] = b * (De - Di / 3)
         return nexi_jacobian_array
-    else:
-        return scipy.integrate.quad_vec(lambda x: M_jac(x, b, t, tex, Di, De, Dp, f), 0, 1, epsabs=1e-14)[0]
+    _, jac = nexi_fast_signal_and_jacobian(tex, Di, De, Dp, f, b, t)
+    return jac
 
 
 nexi_jacobian_from_vector = lambda param, b, t: nexi_jacobian(
@@ -167,8 +175,24 @@ nexi_jacobian_from_vector = lambda param, b, t: nexi_jacobian(
 # Only relevant function are nexi_optimized_mse_jacobian and nexi_optimized_mse_hessian. Others are subfunction to simplify computation
 
 
+def nexi_mse_and_jacobian(param, b, td, Y, protocol_ndim=2):
+    """Compute scalar MSE and its gradient w.r.t. `[tex, Di, De, f]` in a single pass."""
+    nexi_signal_vec, nexi_vec_jac = nexi_fast_signal_and_jacobian(
+        param[0], param[1], param[2], param[2], param[3], b, td
+    )
+    diff = nexi_signal_vec - Y
+    mse = float(np.sum(np.square(diff)))
+    if protocol_ndim == 1:
+        mse_jacobian = np.sum(2.0 * nexi_vec_jac * diff[..., None], axis=0)
+    elif protocol_ndim == 2:
+        mse_jacobian = np.sum(2.0 * nexi_vec_jac * diff[..., None], axis=(0, 1))
+    else:
+        raise NotImplementedError
+    return mse, mse_jacobian
+
+
 def nexi_optimized_mse_jacobian(param, b, td, Y, protocol_ndim=2):
-    '''
+    """
     Compute the jacobian of the MSE of the NEXI model with respect to the parameters
     :param param: [tex, Di, De, f]
     :param b: b-values
@@ -176,16 +200,8 @@ def nexi_optimized_mse_jacobian(param, b, td, Y, protocol_ndim=2):
     :param Y: ground truth signal
     :param protocol_ndim: 1 if b and td are 1D arrays, 2 if b and td are 2D arrays
     :return: jacobian of the MSE of the NEXI model with respect to the parameters
-    '''
-    nexi_vec_jac_concatenation = nexi_jacobian_concatenated_from_vector(param, b, td)
-    nexi_signal_vec = nexi_vec_jac_concatenation[..., 0]
-    nexi_vec_jac = nexi_vec_jac_concatenation[..., 1:5]
-    if protocol_ndim == 1:
-        mse_jacobian = np.sum(2 * nexi_vec_jac * broad4(nexi_signal_vec - Y), axis=0)
-    elif protocol_ndim == 2:
-        mse_jacobian = np.sum(2 * nexi_vec_jac * broad4(nexi_signal_vec - Y), axis=(0, 1))
-    else:
-        raise NotImplementedError
+    """
+    _, mse_jacobian = nexi_mse_and_jacobian(param, b, td, Y, protocol_ndim=protocol_ndim)
     return mse_jacobian
 
 
@@ -293,16 +309,11 @@ def nexi_jacobian_concatenated(tex, Di, De, Dp, f, b, t):
     :return: the Neurite Exchange Imaging signal concatenated with its jacobian with respect to the
     microstructure parameters
     """
-    if tex == 0:
-        nexi_jacobian_concat = np.tile(np.ones_like(b)[..., np.newaxis], 5)
-        # nexi_jacobian_concat[..., 0] = 1.0 -> already in np.ones
-        nexi_jacobian_concat[..., 1] = -np.divide(f * Di * b / 3 + (1 - f) * Dp * b, t)
-        nexi_jacobian_concat[..., 2] = -b * f / 3
-        nexi_jacobian_concat[..., 3] = -b * (1 - f)
-        nexi_jacobian_concat[..., 4] = b * (De - Di / 3)
-        return nexi_jacobian_concat
-    else:
-        return scipy.integrate.quad_vec(lambda x: M_jac_concat(x, b, t, tex, Di, De, Dp, f), 0, 1, epsabs=1e-14)[0]
+    s, j = nexi_fast_signal_and_jacobian(tex, Di, De, Dp, f, b, t)
+    out = np.empty(np.asarray(s).shape + (5,), dtype=np.float64)
+    out[..., 0] = s
+    out[..., 1:5] = j
+    return out
 
 
 nexi_jacobian_concatenated_from_vector = lambda param, b, t: nexi_jacobian_concatenated(

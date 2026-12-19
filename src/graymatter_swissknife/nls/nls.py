@@ -218,12 +218,15 @@ def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial
         return [x_sol, x_0]
 
     # Default: L-BFGS-B
-    optim_fun = lambda x: np.sum(np.square(microstruct_model.get_signal(x, acq_param) - target_signal))
-
-    if hasattr(microstruct_model, 'get_mse_jacobian'):
+    if hasattr(microstruct_model, 'get_mse_and_jacobian'):
+        fun_and_jac = lambda x: microstruct_model.get_mse_and_jacobian(x, acq_param, target_signal)
+        result = op.minimize(fun=fun_and_jac, x0=x_0, method='L-BFGS-B', jac=True, bounds=nls_param_lim, tol=1e-14)
+    elif hasattr(microstruct_model, 'get_mse_jacobian'):
+        optim_fun = lambda x: np.sum(np.square(microstruct_model.get_signal(x, acq_param) - target_signal))
         fun_jac = lambda x: microstruct_model.get_mse_jacobian(x, acq_param, target_signal)
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', jac=fun_jac, bounds=nls_param_lim, tol=1e-14)
     else:
+        optim_fun = lambda x: np.sum(np.square(microstruct_model.get_signal(x, acq_param) - target_signal))
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', bounds=nls_param_lim, tol=1e-14)
     x_sol = result.x
     return [x_sol, x_0]

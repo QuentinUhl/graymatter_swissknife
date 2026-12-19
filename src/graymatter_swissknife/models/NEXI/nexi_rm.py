@@ -67,20 +67,28 @@ class NexiRiceMean(MicroStructModel):
 
     # Optimized methods for Non-linear Least Squares
     @classmethod
-    def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
-        """Get jacobian of Mean Square Error from single Ground Truth."""
+    def get_mse_and_jacobian(cls, parameters, acq_parameters, signal_gt):
+        """Compute scalar MSE and its analytical gradient in a single pass."""
         nexi_vec_jac_concatenation = nexi_jacobian_concatenated_from_vector(
             parameters[:-1], acq_parameters.b, acq_parameters.td
         )
         nexi_signal_vec = nexi_vec_jac_concatenation[..., 0]
         nexi_vec_jac = nexi_vec_jac_concatenation[..., 1:]
         nexi_rm_signal_vec, nexi_rm_vec_jac = rice_mean_and_jacobian(nexi_signal_vec, parameters[-1], dnu=nexi_vec_jac)
+        diff = nexi_rm_signal_vec - signal_gt
+        mse = float(np.sum(np.square(diff)))
         if acq_parameters.ndim == 1:
-            mse_jacobian = np.sum(2 * nexi_rm_vec_jac * broad5(nexi_rm_signal_vec - signal_gt), axis=0)
+            mse_jacobian = np.sum(2 * nexi_rm_vec_jac * broad5(diff), axis=0)
         elif acq_parameters.ndim == 2:
-            mse_jacobian = np.sum(2 * nexi_rm_vec_jac * broad5(nexi_rm_signal_vec - signal_gt), axis=(0, 1))
+            mse_jacobian = np.sum(2 * nexi_rm_vec_jac * broad5(diff), axis=(0, 1))
         else:
             raise NotImplementedError
+        return mse, mse_jacobian
+
+    @classmethod
+    def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
+        """Get jacobian of Mean Square Error from single Ground Truth."""
+        _, mse_jacobian = cls.get_mse_and_jacobian(parameters, acq_parameters, signal_gt)
         return mse_jacobian
 
         # Turn last parameter jacobian to 0 to avoid updates

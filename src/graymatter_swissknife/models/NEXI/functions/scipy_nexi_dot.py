@@ -12,7 +12,12 @@ https://doi.org/10.1162/imag_a_00104
 
 # Implementation of the Nexi Dot model in scipy
 import numpy as np
-import scipy.integrate
+
+from .nexi_fast import (
+    nexi_dot_fast_batch,
+    nexi_dot_fast_signal,
+    nexi_dot_fast_signal_and_jacobian,
+)
 
 # utilitary functions for jacobian and MSE jacobian
 broad4 = lambda matrix: np.tile(matrix[..., np.newaxis], 4)
@@ -36,10 +41,12 @@ def M_dot(x, b, t, tex, Di, De, Dp, f, f_dot):
 
 
 def nexi_dot_signal(tex, Di, De, Dp, f, f_dot, b, t):
-    if tex == 0:
-        return np.ones_like(b)
-    else:
-        return scipy.integrate.quad_vec(lambda x: M_dot(x, b, t, tex, Di, De, Dp, f, f_dot), 0, 1, epsabs=1e-14)[0]
+    return nexi_dot_fast_signal(tex, Di, De, Dp, f, f_dot, b, t)
+
+
+def nexi_dot_signal_batch(params, b, t):
+    """Batched exact NEXI-Dot signal evaluation for `params` of shape (P, 5) = [tex, Di, De, f, f_dot]."""
+    return nexi_dot_fast_batch(params, b, t)
 
 
 nexi_dot_signal_from_vector = lambda param, b, t: nexi_dot_signal(
@@ -119,17 +126,8 @@ def M_dot_jac(x, b, t, tex, Di, De, Dp, f, f_dot):
 
 
 def nexi_dot_jacobian(tex, Di, De, Dp, f, f_dot, b, t):
-    if tex == 0:
-        nexi_dot_jacobian_array = np.tile(np.ones_like(b, dtype=float)[..., np.newaxis], 5)
-        nexi_dot_jacobian_array[..., 0] = -np.divide(f * Di * b / 3 + (1 - f) * Dp * b, t)
-        nexi_dot_jacobian_array[..., 1] = -b * f / 3
-        nexi_dot_jacobian_array[..., 2] = -b * (1 - f)
-        nexi_dot_jacobian_array[..., 3] = b * (De - Di / 3)
-        nexi_dot_jacobian_array[..., 0:4] = (1 - f_dot) * nexi_dot_jacobian_array[..., 0:4]
-        nexi_dot_jacobian_array[..., 4] = 0
-        return nexi_dot_jacobian_array
-    else:
-        return scipy.integrate.quad_vec(lambda x: M_dot_jac(x, b, t, tex, Di, De, Dp, f, f_dot), 0, 1, epsabs=1e-14)[0]
+    _, jac = nexi_dot_fast_signal_and_jacobian(tex, Di, De, Dp, f, f_dot, b, t)
+    return jac
 
 
 nexi_dot_jacobian_from_vector = lambda param, b, t: nexi_dot_jacobian(
@@ -224,20 +222,11 @@ def M_dot_jac_concat(x, b, t, tex, Di, De, Dp, f, f_dot):
 
 
 def nexi_dot_jacobian_concatenated(tex, Di, De, Dp, f, f_dot, b, t):
-    if tex == 0:
-        nexi_dot_jacobian_concat = np.tile(np.ones_like(b)[..., np.newaxis], 6)
-        # nexi_dot_jacobian_concat[..., 0] = 1.0 -> already in np.ones
-        nexi_dot_jacobian_concat[..., 1] = -np.divide(f * Di * b / 3 + (1 - f) * Dp * b, t)
-        nexi_dot_jacobian_concat[..., 2] = -b * f / 3
-        nexi_dot_jacobian_concat[..., 3] = -b * (1 - f)
-        nexi_dot_jacobian_concat[..., 4] = b * (De - Di / 3)
-        nexi_dot_jacobian_concat[..., 1:5] = (1 - f_dot) * nexi_dot_jacobian_concat[..., 1:5]
-        nexi_dot_jacobian_concat[..., 5] = 0
-        return nexi_dot_jacobian_concat
-    else:
-        return scipy.integrate.quad_vec(
-            lambda x: M_dot_jac_concat(x, b, t, tex, Di, De, Dp, f, f_dot), 0, 1, epsabs=1e-14
-        )[0]
+    s, j = nexi_dot_fast_signal_and_jacobian(tex, Di, De, Dp, f, f_dot, b, t)
+    out = np.empty(np.asarray(s).shape + (6,), dtype=np.float64)
+    out[..., 0] = s
+    out[..., 1:6] = j
+    return out
 
 
 nexi_dot_jacobian_concatenated_from_vector = lambda param, b, t: nexi_dot_jacobian_concatenated(
