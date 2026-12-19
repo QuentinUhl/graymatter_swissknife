@@ -1,0 +1,286 @@
+import pathlib
+import tomllib
+import numpy as np
+import pytest
+
+from graymatter_swissknife.estimate_model import _build_arg_parser as build_est_parser
+from graymatter_swissknife.estimate_model_noiseless import _build_arg_parser as build_noiseless_parser
+from graymatter_swissknife.estimate_model_preinitialized import _build_arg_parser as build_preinit_parser
+from graymatter_swissknife.models.NEXI import (
+    Nexi,
+    NexiDot,
+    NexiDotRiceMean,
+    NexiFoldedNormal,
+    NexiRiceMean,
+    Smex,
+    SmexLegacy,
+    SmexRiceMean,
+    SmexRiceMeanLegacy,
+)
+from graymatter_swissknife.models.NEXI.functions.scipy_nexi_dot import nexi_dot_jacobian, nexi_dot_signal
+from graymatter_swissknife.models.SANDI import Sandi, SandiRiceMean
+from graymatter_swissknife.models.SANDIX import Sandix, SandixRiceMean
+from graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+from graymatter_swissknife.models.struct_functions.scipy_cylinder import (
+    cylinder_perpendicular_jacobian,
+    cylinder_perpendicular_signal,
+)
+from graymatter_swissknife.models.struct_functions.scipy_sphere import (
+    moving_d0_sphere_jacobian,
+    sphere_jacobian,
+    sphere_murdaycotts,
+)
+from graymatter_swissknife.xgboost.xgboost_powered_nls import xgboost_powered_nls_loop_verified
+
+
+def test_sandix_ricemean_constr_on_diffusivities():
+    """SandixRiceMean must swap Di/De (indices 1 and 2), never t_ex/Di (0 and 1)."""
+    # 1D case: t_ex=1.5 < Di=2.5 AND Di=0.5 < De=2.0
+    p1 = np.array([1.5, 0.5, 2.0, 0.4, 8.0, 0.2, 0.02], dtype=float)
+    out1 = SandixRiceMean.constr_on_diffusivities(p1.copy())
+    assert out1[0] == pytest.approx(1.5)  # t_ex untouched
+    assert out1[1] == pytest.approx(2.0)  # Di = max(0.5, 2.0)
+    assert out1[2] == pytest.approx(0.5)  # De = min(0.5, 2.0)
+
+    # 2D case including t_ex < Di with valid Di > De
+    p2 = np.array(
+        [
+            [1.2, 2.8, 0.9, 0.5, 7.0, 0.2, 0.01],  # t_ex < Di, Di > De -> must remain unchanged
+            [20.0, 0.7, 2.4, 0.4, 9.0, 0.15, 0.02],  # Di < De -> swap indices 1 and 2 only
+        ],
+        dtype=float,
+    )
+    out2 = SandixRiceMean.constr_on_diffusivities(p2.copy())
+    np.testing.assert_allclose(out2[0], p2[0])
+    assert out2[1, 0] == pytest.approx(20.0)
+    assert out2[1, 1] == pytest.approx(2.4)
+    assert out2[1, 2] == pytest.approx(0.7)
+
+
+def test_classic_limits_not_mutated_across_instances():
+    """Modifying param_lim on an instance must not mutate cls.classic_limits."""
+    model_classes = [
+        Nexi,
+        NexiRiceMean,
+        NexiDot,
+        NexiDotRiceMean,
+        NexiFoldedNormal,
+        Smex,
+        SmexRiceMean,
+        SmexLegacy,
+        SmexRiceMeanLegacy,
+        Sandi,
+        SandiRiceMean,
+        Sandix,
+        SandixRiceMean,
+    ]
+    for cls in model_classes:
+        original = np.array(cls.classic_limits, dtype=float, copy=True)
+        inst = cls()
+        inst.param_lim[0] = [12.34, 56.78]
+        np.testing.assert_allclose(cls.classic_limits, original)
+        fresh = cls()
+        np.testing.assert_allclose(fresh.param_lim, original)
+
+
+def test_sphere_and_cylinder_accept_array_small_delta():
+    """sphere_* and cylinder_* must work when small_delta is a 1D or 2D array."""
+    b_1d = np.array([1.0, 3.0, 6.0, 10.0])
+    big_delta_1d = np.array([25.0, 25.0, 45.0, 45.0])
+    small_delta_scalar = 10.0
+    small_delta_1d = np.full_like(big_delta_1d, small_delta_scalar)
+
+    s_scalar = sphere_murdaycotts(7.0, 3.0, b_1d, big_delta_1d, small_delta_scalar)
+    s_arr = sphere_murdaycotts(7.0, 3.0, b_1d, big_delta_1d, small_delta_1d)
+    np.testing.assert_allclose(s_arr, s_scalar, rtol=1e-12, atol=1e-12)
+
+    sj_scalar, j_scalar = sphere_jacobian(7.0, 3.0, b_1d, big_delta_1d, small_delta_scalar)
+    sj_arr, j_arr = sphere_jacobian(7.0, 3.0, b_1d, big_delta_1d, small_delta_1d)
+    np.testing.assert_allclose(sj_arr, sj_scalar, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(j_arr, j_scalar, rtol=1e-12, atol=1e-12)
+
+    sm_scalar, jr_scalar, jd_scalar = moving_d0_sphere_jacobian(7.0, 3.0, b_1d, big_delta_1d, small_delta_scalar)
+    sm_arr, jr_arr, jd_arr = moving_d0_sphere_jacobian(7.0, 3.0, b_1d, big_delta_1d, small_delta_1d)
+    np.testing.assert_allclose(sm_arr, sm_scalar, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(jr_arr, jr_scalar, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(jd_arr, jd_scalar, rtol=1e-12, atol=1e-12)
+
+    c_scalar = cylinder_perpendicular_signal(4.0, 2.0, b_1d, big_delta_1d, small_delta_scalar)
+    c_arr = cylinder_perpendicular_signal(4.0, 2.0, b_1d, big_delta_1d, small_delta_1d)
+    np.testing.assert_allclose(c_arr, c_scalar, rtol=1e-12, atol=1e-12)
+
+    cj_scalar, cjac_scalar = cylinder_perpendicular_jacobian(4.0, 2.0, b_1d, big_delta_1d, small_delta_scalar)
+    cj_arr, cjac_arr = cylinder_perpendicular_jacobian(4.0, 2.0, b_1d, big_delta_1d, small_delta_1d)
+    np.testing.assert_allclose(cj_arr, cj_scalar, rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(cjac_arr, cjac_scalar, rtol=1e-12, atol=1e-12)
+
+
+def test_sandi_2d_jacobian_matches_finite_diff():
+    """SANDI Jacobian must preserve 2D protocol axis order (M, N, 5) and match finite differences."""
+    b_2d, d_2d = np.meshgrid(np.array([1.0, 3.0, 6.0, 10.0]), np.array([25.0, 45.0]), indexing='ij')
+    acq_2d = AcquisitionParameters(b_2d, d_2d, small_delta=10.0)
+    params = np.array([2.4, 0.8, 0.55, 7.5, 0.25], dtype=float)
+
+    model = Sandi()
+    sig = model.get_signal(params, acq_2d)
+    jac = model.get_jacobian(params, acq_2d)
+    assert sig.shape == (4, 2)
+    assert jac.shape == (4, 2, 5)
+
+    eps = 1e-6
+    for k in range(5):
+        dp = np.zeros(5)
+        dp[k] = eps
+        fd = (model.get_signal(params + dp, acq_2d) - model.get_signal(params - dp, acq_2d)) / (2 * eps)
+        np.testing.assert_allclose(jac[..., k], fd, rtol=1e-5, atol=1e-6)
+
+    # Also verify get_mse_jacobian works cleanly on 2D protocol
+    y_gt = sig + 0.01
+    mse_jac = model.get_mse_jacobian(params, acq_2d, y_gt)
+    assert mse_jac.shape == (5,)
+    expected_mse_jac = np.sum(2.0 * jac * (sig - y_gt)[..., None], axis=(0, 1))
+    np.testing.assert_allclose(mse_jac, expected_mse_jac, rtol=1e-12, atol=1e-12)
+
+
+def test_sandix_and_sandix_ricemean_jacobians_match_finite_diff():
+    """SANDIX and SANDIX Rice Mean Jacobians match central finite differences."""
+    b = np.array([1.0, 3.0, 6.0, 10.0, 1.0, 3.0, 6.0, 10.0])
+    delta = np.array([20.0, 20.0, 20.0, 20.0, 45.0, 45.0, 45.0, 45.0])
+    acq = AcquisitionParameters(b, delta, small_delta=9.0)
+
+    params = np.array([22.0, 2.6, 0.85, 0.52, 8.0, 0.22], dtype=float)
+    model = Sandix()
+    jac = model.get_jacobian(params, acq)
+    assert jac.shape == (len(b), 6)
+
+    eps = 1e-6
+    for k in range(6):
+        dp = np.zeros(6)
+        dp[k] = eps
+        fd = (model.get_signal(params + dp, acq) - model.get_signal(params - dp, acq)) / (2 * eps)
+        np.testing.assert_allclose(jac[:, k], fd, rtol=1e-5, atol=1e-6)
+
+    params_rm = np.append(params, 0.025)
+    model_rm = SandixRiceMean()
+    jac_rm = model_rm.get_jacobian(params_rm, acq)
+    assert jac_rm.shape == (len(b), 7)
+    for k in range(6):
+        dp = np.zeros(7)
+        dp[k] = eps
+        fd = (model_rm.get_signal(params_rm + dp, acq) - model_rm.get_signal(params_rm - dp, acq)) / (2 * eps)
+        np.testing.assert_allclose(jac_rm[:, k], fd, rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(jac_rm[:, 6], 0.0)
+
+
+def test_nexi_dot_jacobian_tex_zero_and_nonzero():
+    """nexi_dot_jacobian must not raise IndexError at tex == 0 and must match FD for tex > 0."""
+    b = np.array([1.0, 3.0, 6.0, 10.0])
+    t = np.array([20.0, 20.0, 40.0, 40.0])
+
+    jac0 = nexi_dot_jacobian(0.0, 2.5, 0.8, 0.8, 0.45, 0.05, b, t)
+    assert jac0.shape == (4, 5)
+    assert np.all(np.isfinite(jac0))
+    np.testing.assert_allclose(jac0[:, 4], 0.0)
+
+    p = np.array([25.0, 2.5, 0.8, 0.45, 0.05], dtype=float)
+    jac = nexi_dot_jacobian(p[0], p[1], p[2], p[2], p[3], p[4], b, t)
+    eps = 1e-6
+    for k in range(5):
+        dp = np.zeros(5)
+        dp[k] = eps
+        p_plus = p + dp
+        p_minus = p - dp
+        fd = (
+            nexi_dot_signal(p_plus[0], p_plus[1], p_plus[2], p_plus[2], p_plus[3], p_plus[4], b, t)
+            - nexi_dot_signal(p_minus[0], p_minus[1], p_minus[2], p_minus[2], p_minus[3], p_minus[4], b, t)
+        ) / (2 * eps)
+        np.testing.assert_allclose(jac[:, k], fd, rtol=1e-5, atol=1e-6)
+
+
+def test_xgboost_powered_nls_border_retry_does_not_crash():
+    """Border-touch retry in xgboost_powered_nls_loop_verified must not crash when max_nls_verif > 1."""
+
+    class _DummyForwardModel:
+        def predict(self, x):
+            x = np.asarray(x, dtype=float)
+            # Linear surrogate whose minimum for target > 1 lies on the upper border x=1
+            return np.column_stack([x[:, 0], x[:, 1], 0.5 * (x[:, 2] + x[:, 3])])
+
+    dummy = _DummyForwardModel()
+    bounds = np.array([[0.0, 1.0]] * 4)
+    target = np.array([1.2, 0.5, 0.5])  # Forces param 0 to hit upper bound 1.0
+
+    np.random.seed(7)
+    x_sol, x_0, failed = xgboost_powered_nls_loop_verified(
+        dummy, target, Nexi(), bounds, initial_gt=np.array([0.4, 0.4, 0.4, 0.4]), max_nls_verif=3
+    )
+    assert x_sol.shape == (4,)
+    assert x_0.shape == (4,)
+    assert failed == 1
+    assert np.isclose(x_sol[0], 1.0, atol=1e-3)
+
+    x_sol_rm, x_0_rm, failed_rm = xgboost_powered_nls_loop_verified(
+        dummy,
+        target,
+        NexiRiceMean(),
+        bounds,
+        initial_gt=np.array([0.4, 0.4, 0.4, 0.4, 0.02]),
+        max_nls_verif=3,
+    )
+    assert x_sol_rm.shape == (4,)
+    assert x_0_rm.shape == (4,)
+    assert failed_rm == 1
+
+
+def test_cli_arg_parsers_and_bool_parsing():
+    """CLI parsers expose model_name, nls_optimizer, and proper boolean flags."""
+    args_est = build_est_parser().parse_args(
+        [
+            "Smex",
+            "dwi.nii.gz",
+            "dwi.bval",
+            "dwi.delta",
+            "noise.nii.gz",
+            "out_dir",
+            "--small_delta",
+            "10.0",
+            "--nls_optimizer",
+            "trf",
+            "--compute_error",
+            "False",
+            "--save_nls_initialization",
+            "true",
+        ]
+    )
+    assert args_est.model_name == "Smex"
+    assert args_est.nls_optimizer == "trf"
+    assert args_est.compute_error is False
+    assert args_est.save_nls_initialization is True
+
+    args_nl = build_noiseless_parser().parse_args(
+        ["Smex", "dwi.nii.gz", "dwi.bval", "dwi.delta", "out_dir", "--compute_error", "0", "--nls_optimizer", "lm"]
+    )
+    assert args_nl.model_name == "Smex"
+    assert args_nl.nls_optimizer == "lm"
+    assert args_nl.compute_error is False
+
+    args_pre = build_preinit_parser().parse_args(
+        ["Smex", "dwi.nii.gz", "dwi.bval", "dwi.delta", "noise.nii.gz", "out_dir", "--nls_optimizer", "trf"]
+    )
+    assert args_pre.model_name == "Smex"
+    assert args_pre.nls_optimizer == "trf"
+
+
+def test_pyproject_toml_valid_metadata():
+    """pyproject.toml has valid [project] metadata and [project.optional-dependencies]."""
+    repo_root = pathlib.Path(__file__).resolve().parents[3]
+    with open(repo_root / "pyproject.toml", "rb") as f:
+        cfg = tomllib.load(f)
+
+    proj = cfg["project"]
+    for key in ("name", "description", "keywords", "authors", "classifiers", "dependencies", "optional-dependencies"):
+        assert key in proj, f"Missing '{key}' in [project]"
+    assert "numba" in proj["optional-dependencies"]["fast"]
+    assert set(proj["optional-dependencies"].keys()) == {"fast"}
+    for dep in ("numpy", "scipy", "nibabel", "tqdm", "joblib", "xgboost", "scikit-learn", "matplotlib"):
+        assert dep in proj["dependencies"]
