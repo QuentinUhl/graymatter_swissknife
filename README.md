@@ -80,6 +80,8 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `nls_optimizer` (Optional): Optimization algorithm used for Non-Linear Least Squares (`'l-bfgs-b'` by default, or `'trf'` for Trust-Region Reflective and `'lm'` for projected Levenberg–Marquardt).
 
+`compute_error` (Optional): If `True` (default), recomputes the predicted powder-averaged signal (`<model>_estimated_signal.nii.gz`) and voxelwise signal MSE (`<model>_mse.nii.gz`); see [Recomputing Signal Error](https://quentinuhl.github.io/graymatter_swissknife/guides/fitting/#recomputing-predicted-signal-and-signal-mse) for standalone usage.
+
 `n_cores`: Number of cores to use for the parallelization. If -1, all available cores are used. The default is -1.
 
 `debug`: Debug mode. The default is False.

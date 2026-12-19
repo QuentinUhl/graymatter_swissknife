@@ -107,3 +107,59 @@ estimate_model(
 
 !!! warning "NLS vs. XGBoost Accuracy"
     NLS remains the gold standard for unbiased parameter estimation. XGBoost produces smoother maps in minutes on large cohorts, but its accuracy depends on matching the training noise distribution and acquisition protocol closely.
+
+## Recomputing Predicted Signal and Signal MSE
+
+By default (`compute_error=True`), `estimate_model` and `estimate_model_noiseless` automatically evaluate the fitted forward model on every masked voxel and save:
+
+- **`<model>_estimated_signal.nii.gz`**: 4D predicted powder-averaged signal $\hat{S}_j$ across all $(b, \Delta)$ shells.
+- **`<model>_mse.nii.gz`**: 3D voxelwise Mean Squared Error against the measured powder-averaged signal:
+
+$$
+\text{MSE} = \frac{1}{N_{\text{acq}}} \sum_{j=1}^{N_{\text{acq}}} \left(\bar{S}_{\text{meas}, j} - \hat{S}_j\right)^2.
+$$
+
+Set `compute_error=False` if you wish to skip this step during fitting.
+
+### Recomputing Error Standalone from Existing Parameter Maps
+
+If you already have fitted parameter NIfTI maps in `out_path` (e.g. from a previous run with `compute_error=False` or from `estimate_model_preinitialized`), you can recompute the predicted signal and MSE directly with `recompute_estimated_signal`:
+
+```python
+import nibabel as nib
+import numpy as np
+from graymatter_swissknife.models.find_model import find_model
+from graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+from graymatter_swissknife.nls.recompute_estimated_signal import recompute_estimated_signal
+
+out_path = "derivatives/smex_out"
+model = find_model("SmexRiceMean")  # or "Smex" for noiseless fits
+
+# Load cached acquisition protocol and mask from out_path
+pa_npz = np.load(f"{out_path}/powderaverage_signal.npz")
+acq_param = AcquisitionParameters(pa_npz["b"], pa_npz["delta"], small_delta=10.0)
+mask = pa_npz["mask"].astype(bool)
+
+# Stack fitted NIfTI parameter maps into shape (N_masked, n_params)
+param_names = model.param_names[:-1] if model.has_noise_correction else model.param_names
+cols = [
+    nib.load(f"{out_path}/{model.name.lower()}_{p.lower()}.nii.gz").get_fdata()[mask]
+    for p in param_names
+]
+if model.has_noise_correction:
+    cols.append(pa_npz["sigma"])
+estimations = np.column_stack(cols)
+
+recompute_estimated_signal(
+    estimations=estimations,
+    microstruct_model=model,
+    acq_param=acq_param,
+    powder_average_path=f"{out_path}/powderaverage_dwi.nii.gz",
+    updated_mask_path=f"{out_path}/updated_mask.nii.gz",
+    out_path=out_path,
+    n_cores=-1,
+)
+```
+
+!!! note "Overwriting Existing Error Maps"
+    If `<model>_estimated_signal.nii.gz` or `<model>_mse.nii.gz` already exists in `out_path`, `recompute_estimated_signal` will not overwrite it. Delete those two files first if you want to recompute them after updating parameter maps.
