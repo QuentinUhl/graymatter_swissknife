@@ -8,8 +8,12 @@
     - Replaced adaptive Python `quad_vec` with 32-point Gauss–Legendre quadrature (`nexi_fast.py`), matching `quad_vec(epsabs=1e-14)` to **`< 1e-15`** (signal) and **`< 1e-14`** (Jacobian) up to $b = 25\,\text{ms}/\mu\text{m}^2$.
     - **~50–60× faster** in pure NumPy and **~140–370× faster** with optional `numba` (~15 ms vs ~20 s for the 11,520-point grid search dictionary).
     - Added exact batched dictionary evaluation (`get_signal_batch`) and single-pass `L-BFGS-B` (`jac=True`) across `Nexi`, `Smex`, `Sandi`, `Sandix`, and their `*RiceMean` variants.
-    - Accelerated Rician dictionary lookup in `gridsearch.py` by **~350×** via a fused cubic-Hermite lookup table (max relative error `< 6e-13` vs `hyp1f1`).
-    - Optimized multi-dimensional grid search: log-spaced sampling (`geomspace`) for scale parameters (`t_ex`, `rs`), pre-filtering of unphysical $D_i < D_e$ grid points, balanced per-model grid resolutions, and a fused Numba noiseless argmin kernel.
+    - Accelerated Rician evaluation (`rice_mean`, `rice_mean_and_jacobian`, and `gridsearch.py`) via a shared exact cubic-Hermite lookup table (max relative error `< 2e-12` vs `hyp1f1`, **~350×** faster Rician grid lookup) and fixed 2D-protocol Jacobian broadcasting.
+    - Optimized multi-dimensional grid search (log-spaced `t_ex`/`rs`, $D_i \ge D_e$ pre-filtering, balanced grid resolutions, fused Numba noiseless argmin) and chunked `nls_parallel` worker dispatch to eliminate per-voxel IPC overhead.
+- **Robust `b`-value handling & deterministic seeding**:
+    - Automatic unit conversion (`s/mm²` $\to$ `ms/µm²` with warning when $\max(b) > 100$) applied *before* shell grouping in both `powder_average` and `normalize_sigma`.
+    - Configurable `b0_threshold` (default `0.05` $\text{ms}/\mu\text{m}^2$) and `b_tol` (default `0.05` $\text{ms}/\mu\text{m}^2$) to handle minor scanner $b$-value jitter cleanly.
+    - Added optional `seed` argument across grid search, chunked NLS, and all estimation pipelines for bit-for-bit reproducibility invariant to `n_cores`.
 - **Multi-$\delta$ protocol support**:
     - `small_delta` now accepts either a scalar `float` or a path to a `.sdelta` per-volume text file (automatically powder-averaged into `powderaverage.sdelta`).
 - **Fast exact `SMEX` solver (now default)**:
@@ -23,9 +27,10 @@
     - Border-touch restarts now keep the lowest-MSE solution.
 - **Removal of `GEM`**:
     - `Gem` and `GemRiceMean` have been removed because the previous exchanging-sphere approximation is inaccurate outside narrow regimes. Requesting `find_model("Gem")` raises an informative `ValueError`.
-- **Packaging, CI & Code Quality**:
-    - Requires Python `>= 3.11`; runtime dependencies declared under `[project.dependencies]`; optional extras `[fast]`, `[dev]`, and `[docs]`.
-    - Added `pre-commit` (`v6.0.0`), `ruff` (`v0.17.8`), `mypy` (`v2.5.0`), MkDocs Material documentation, and GitHub Actions CI/Docs workflows.
+- **Packaging, CLI, CI & Code Quality**:
+    - Requires Python `>= 3.11`; lightweight core dependencies (`numpy`, `scipy`, `nibabel`, `tqdm`, `joblib`) with optional extras `[fast]` (`numba`), `[ml]` (`xgboost`, `scikit-learn`, `matplotlib`), `[all]`, `[dev]`, and `[docs]`.
+    - Added console entry points (`gmsk`, `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`), `python -m graymatter_swissknife`, and PEP 561 `py.typed` marker.
+    - Added `pre-commit` (`v6.0.0`), `ruff` (`v0.17.8`), `mypy` (`v2.5.0`), MkDocs Material documentation, and GitHub Actions CI/Docs/Publish workflows.
 
 ### Important Bug Fixes in v2.0.0
 

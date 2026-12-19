@@ -7,7 +7,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.NEXI.functions.scipy_nexi import (
+from graymatter_swissknife.models.NEXI.functions.scipy_nexi import (
     M,
     nexi_signal,
     nexi_jacobian,

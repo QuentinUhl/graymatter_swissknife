@@ -7,7 +7,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
+from graymatter_swissknife.models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
 
 
 def test_rice_mean():

@@ -37,14 +37,22 @@ dependencies = [
   "nibabel",
   "tqdm",
   "joblib",
-  "xgboost",
-  "scikit-learn",
-  "matplotlib",
 ]
 
 [project.optional-dependencies]
 fast = [
   "numba",
+]
+ml = [
+  "xgboost",
+  "scikit-learn",
+  "matplotlib",
+]
+all = [
+  "numba",
+  "xgboost",
+  "scikit-learn",
+  "matplotlib",
 ]
 dev = [
   "pre-commit>=4.7.0",
@@ -56,6 +64,12 @@ docs = [
   "mkdocs-material>=9.5",
   "mkdocstrings[python]>=0.27",
 ]
+
+[project.scripts]
+gmsk = "graymatter_swissknife.__main__:main"
+gmsk-estimate = "graymatter_swissknife.estimate_model:main"
+gmsk-estimate-noiseless = "graymatter_swissknife.estimate_model_noiseless:main"
+gmsk-powder-average = "graymatter_swissknife.compute_powder_average:main"
 
 [project.urls]
 Documentation = "https://quentinuhl.github.io/graymatter_swissknife/"
@@ -120,8 +134,6 @@ all = [
 target-version = "py311"
 line-length = 120
 exclude = [
-  "src/graymatter_swissknife/hybrid",
-  "src/graymatter_swissknife/torch_gmsk",
   "src/graymatter_swissknife/models/NEXI/functions/scipy_smex_legacy.py",
 ]
 
@@ -159,13 +171,13 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
+mypy_path = "src"
+explicit_package_bases = true
 ignore_missing_imports = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 check_untyped_defs = false
 exclude = [
-  "src/graymatter_swissknife/hybrid",
-  "src/graymatter_swissknife/torch_gmsk",
   "src/graymatter_swissknife/deprecated",
 ]
 

@@ -31,8 +31,8 @@ estimate_model(
 )
 ```
 
-!!! tip "Lowest-MSE Border Restarts"
-    Whenever a voxel touches a parameter bound and multiple restarts are enabled (`max_nls_verif > 1`), the solver now tracks the objective value across restarts and always retains the **lowest-MSE** solution.
+!!! tip "Lowest-MSE Border Restarts & Reproducible Seeds"
+    Whenever a voxel touches a parameter bound and multiple restarts are enabled (`max_nls_verif > 1`), the solver tracks the objective value across restarts and always retains the **lowest-MSE** solution. Pass `seed=42` (or `--seed 42` on the CLI) for bit-for-bit reproducible grid-search jitter and NLS restarts invariant to `n_cores`.
 
 ## Fixing Parameters & Adjusting Bounds
 
@@ -86,7 +86,7 @@ Keys in `preinit_params` are case-insensitive; `sigma` is automatically loaded f
 
 ## Fast Cohort Fitting with XGBoost
 
-For large cohorts sharing the **exact same acquisition protocol** $(b, \Delta, \delta)$, you can train an XGBoost regressor once and apply it across subjects:
+For large cohorts sharing the **exact same acquisition protocol** $(b, \Delta, \delta)$, install the optional ML extra (`pip install "graymatter_swissknife[ml]"`) and train an XGBoost regressor once to apply across subjects:
 
 ```python
 estimate_model(

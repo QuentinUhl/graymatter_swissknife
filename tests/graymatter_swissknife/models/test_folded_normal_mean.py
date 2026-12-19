@@ -7,7 +7,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.noise.folded_normal_mean import (
+from graymatter_swissknife.models.noise.folded_normal_mean import (
     folded_normal_mean,
     folded_normal_mean_and_jacobian,
 )

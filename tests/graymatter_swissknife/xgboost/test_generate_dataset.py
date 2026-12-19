@@ -1,7 +1,7 @@
 import numpy as np
-from src.graymatter_swissknife.models.NEXI.nexi import Nexi
-from src.graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
-from src.graymatter_swissknife.xgboost.generate_dataset import generate_dataset
+from graymatter_swissknife.models.NEXI.nexi import Nexi
+from graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+from graymatter_swissknife.xgboost.generate_dataset import generate_dataset
 
 
 def test_generate_dataset():

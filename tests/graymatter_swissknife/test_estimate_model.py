@@ -8,7 +8,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.estimate_model import estimate_model
+from graymatter_swissknife.estimate_model import estimate_model
 
 
 def test_estimate_model():
@@ -73,8 +73,8 @@ def test_estimate_model():
     assert np.all(np.isfinite(mse_data[mask]))
 
     # Verify v2.0.0 optimized grid achieves equal or lower mean MSE than legacy models_ref
-    from src.graymatter_swissknife.models.NEXI import NexiRiceMean
-    from src.graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+    from graymatter_swissknife.models.NEXI import NexiRiceMean
+    from graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
 
     pa_ref = nib.load('tests/graymatter_swissknife/data/powderaverage_dwi_ref.nii.gz').get_fdata()
     sigma_ref = nib.load('tests/graymatter_swissknife/data/normalized_sigma_ref.nii.gz').get_fdata()

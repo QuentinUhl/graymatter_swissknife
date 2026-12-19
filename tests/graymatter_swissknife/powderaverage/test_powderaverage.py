@@ -8,7 +8,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.powderaverage.powderaverage import powder_average, normalize_sigma
+from graymatter_swissknife.powderaverage.powderaverage import powder_average, normalize_sigma
 
 
 def test_powder_average():

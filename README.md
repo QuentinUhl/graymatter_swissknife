@@ -33,10 +33,11 @@ Requires **Python ≥ 3.11**.
 pip install graymatter_swissknife
 ```
 
-For maximum speed on `NEXI`, `SMEX`, and `SANDIX` (optional Numba JIT acceleration, ~140–370× faster per call and ~1000× faster grid search):
+For maximum speed on `NEXI`, `SMEX`, and `SANDIX` (optional Numba JIT acceleration, ~140–370× faster per call and ~1000× faster grid search), or to include optional XGBoost ML fitting (`[ml]` / `[all]`):
 
 ```console
-pip install "graymatter_swissknife[fast]"
+pip install "graymatter_swissknife[fast]"   # recommended (Numba JIT)
+pip install "graymatter_swissknife[all]"    # Numba JIT + XGBoost ML extras
 ```
 
 > **What's new in v2.0.0 — Improved `SMEX` solver, optional `TRF`/`LM` optimizers & `GEM` removal**
@@ -83,9 +84,15 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `compute_error` (Optional): If `True` (default), recomputes the predicted powder-averaged signal (`<model>_estimated_signal.nii.gz`) and voxelwise signal MSE (`<model>_mse.nii.gz`); see [Recomputing Signal Error](https://quentinuhl.github.io/graymatter_swissknife/guides/fitting/#recomputing-predicted-signal-and-signal-mse) for standalone usage.
 
+`seed` (Optional): Integer random seed for bit-for-bit reproducible grid-search jitter and NLS border restarts (invariant to `n_cores`).
+
+`b0_threshold`, `b_tol` (Optional): Tolerance in $\text{ms}/\mu\text{m}^2$ (default `0.05` each) for identifying $b=0$ volumes and clustering slightly jittered shells; set `b_tol=0.0` for exact equality.
+
 `n_cores`: Number of cores to use for the parallelization. If -1, all available cores are used. The default is -1.
 
 `debug`: Debug mode. The default is False.
+
+**Command-line interface:** After installation, you can also run estimations directly from the shell via `gmsk estimate ...`, `gmsk estimate-noiseless ...`, or `gmsk powder-average ...` (or `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`).
 
 > **Compute requirements & NLS vs. XGBoost**
 >

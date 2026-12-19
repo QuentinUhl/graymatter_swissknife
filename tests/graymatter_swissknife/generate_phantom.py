@@ -8,7 +8,7 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.NEXI.functions.scipy_nexi import nexi_signal
+from graymatter_swissknife.models.NEXI.functions.scipy_nexi import nexi_signal
 
 
 def generate_phantom():

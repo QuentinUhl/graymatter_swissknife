@@ -10,7 +10,7 @@ project_root = os.path.dirname(
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.struct_functions.scipy_sphere import (
+from graymatter_swissknife.models.struct_functions.scipy_sphere import (
     sphere_murdaycotts,
     sphere_jacobian,
     moving_d0_sphere_jacobian,

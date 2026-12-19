@@ -278,18 +278,32 @@ def test_pyproject_toml_valid_metadata():
         cfg = tomllib.load(f)
 
     proj = cfg["project"]
-    for key in ("name", "description", "keywords", "authors", "classifiers", "dependencies", "optional-dependencies"):
+    for key in (
+        "name",
+        "description",
+        "keywords",
+        "authors",
+        "classifiers",
+        "dependencies",
+        "optional-dependencies",
+        "scripts",
+    ):
         assert key in proj, f"Missing '{key}' in [project]"
     assert "numba" in proj["optional-dependencies"]["fast"]
-    assert set(proj["optional-dependencies"].keys()) == {"fast", "dev", "docs"}
+    assert set(proj["optional-dependencies"].keys()) == {"fast", "ml", "all", "dev", "docs"}
     for tool in ("pre-commit", "ruff", "mypy", "pytest"):
         assert any(dep.startswith(tool) for dep in proj["optional-dependencies"]["dev"])
     assert any(dep.startswith("mkdocs-material") for dep in proj["optional-dependencies"]["docs"])
+    for dep in ("xgboost", "scikit-learn", "matplotlib"):
+        assert dep in proj["optional-dependencies"]["ml"]
+    for script in ("gmsk", "gmsk-estimate", "gmsk-estimate-noiseless", "gmsk-powder-average"):
+        assert script in proj["scripts"]
     assert "mypy" in cfg["tool"]
     assert "lint" in cfg["tool"]["ruff"]
     assert (repo_root / ".pre-commit-config.yaml").is_file()
     assert (repo_root / "mkdocs.yml").is_file()
-    for dep in ("numpy", "scipy", "nibabel", "tqdm", "joblib", "xgboost", "scikit-learn", "matplotlib"):
+    assert (repo_root / "src" / "graymatter_swissknife" / "py.typed").is_file()
+    for dep in ("numpy", "scipy", "nibabel", "tqdm", "joblib"):
         assert dep in proj["dependencies"]
 
 
@@ -393,3 +407,143 @@ def test_noiseless_numba_argmin_and_optimized_grid_bounds():
         assert np.all(init[:, k] <= model.param_lim[k][1])
     # Log-spaced grid must initialize fast-exchange voxel well below 10 ms!
     assert np.all(init[:, 0] < 8.0)
+
+
+def test_rice_mean_and_jacobian_hermite_lut_matches_hyp1f1():
+    """Shared Hermite LUT rice_mean & rice_mean_and_jacobian match exact hyp1f1 to < 5e-12 (1D & 2D)."""
+    from scipy.special import hyp1f1
+    from graymatter_swissknife.models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
+
+    u = np.concatenate([np.linspace(0.0, 26.0, 2000), np.geomspace(26.0, 400.0, 400)])
+    sigma = 0.04
+    nu = u * sigma
+    x = -0.5 * u * u
+    ref_mu = np.sqrt(np.pi / 2.0) * sigma * hyp1f1(-0.5, 1.0, x)
+    ref_gp = np.sqrt(np.pi / 2.0) * 0.5 * u * hyp1f1(0.5, 2.0, x)
+
+    np.testing.assert_allclose(rice_mean(nu, sigma), ref_mu, rtol=5e-12, atol=1e-14)
+    dnu = np.column_stack([np.ones_like(nu), 2.5 * np.ones_like(nu)])
+    mu, jac = rice_mean_and_jacobian(nu, sigma, dnu)
+    np.testing.assert_allclose(mu, ref_mu, rtol=5e-12, atol=1e-14)
+    np.testing.assert_allclose(jac[:, 0], ref_gp, rtol=5e-12, atol=5e-12)
+    np.testing.assert_allclose(jac[:, 1], 2.5 * ref_gp, rtol=5e-12, atol=1e-11)
+    np.testing.assert_allclose(jac[:, 2], 0.0)
+
+    # 2D protocol shape (n_b, n_td)
+    nu_2d = np.array([[0.8, 0.5], [0.3, 0.1]])
+    dnu_2d = np.ones((2, 2, 4))
+    mu_2d, jac_2d = rice_mean_and_jacobian(nu_2d, 0.05, dnu_2d)
+    assert mu_2d.shape == (2, 2)
+    assert jac_2d.shape == (2, 2, 5)
+    np.testing.assert_allclose(jac_2d[..., -1], 0.0)
+
+
+def test_chunked_nls_and_seed_reproducibility():
+    """Chunked nls_parallel + gridsearch with fixed seed are bit-for-bit identical across n_cores."""
+    from graymatter_swissknife.nls.gridsearch import find_nls_initialization
+    from graymatter_swissknife.nls.nls import nls_parallel
+
+    b = np.array([1.0, 3.0, 6.0, 10.0, 1.0, 3.0, 6.0, 10.0], dtype=float)
+    delta = np.array([20.0, 20.0, 20.0, 20.0, 45.0, 45.0, 45.0, 45.0], dtype=float)
+    acq = AcquisitionParameters(b, delta, small_delta=5.0)
+    model = Smex()
+    rng = np.random.default_rng(123)
+    # 40 voxels (> 32 threshold) to exercise multi-process chunked parallel path
+    n_vox = 40
+    gts = np.column_stack(
+        [
+            rng.uniform(5.0, 60.0, n_vox),
+            rng.uniform(1.8, 3.0, n_vox),
+            rng.uniform(0.5, 1.2, n_vox),
+            rng.uniform(0.25, 0.70, n_vox),
+        ]
+    )
+    sigs = np.clip(model.get_signal_batch(gts, acq) + rng.normal(0.0, 0.005, size=(n_vox, len(b))), 0.0, 1.0)
+
+    init1 = find_nls_initialization(sigs, None, n_vox, acq, model, model.param_lim, [6, 5, 4, 4], seed=42)
+    init2 = find_nls_initialization(sigs, None, n_vox, acq, model, model.param_lim, [6, 5, 4, 4], seed=42)
+    np.testing.assert_array_equal(init1, init2)
+
+    sol_1c, x0_1c = nls_parallel(
+        sigs, n_vox, model, acq, model.param_lim, max_nls_verif=2, initial_gt=init1, n_cores=1, seed=99
+    )
+    sol_2c, x0_2c = nls_parallel(
+        sigs, n_vox, model, acq, model.param_lim, max_nls_verif=2, initial_gt=init2, n_cores=2, seed=99
+    )
+    np.testing.assert_array_equal(sol_1c, sol_2c)
+    np.testing.assert_array_equal(x0_1c, x0_2c)
+
+
+def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
+    """powder_average & normalize_sigma auto-convert s/mm², group b<=b0_threshold, and cluster shells within b_tol."""
+    import nibabel as nib
+    from graymatter_swissknife.powderaverage.powderaverage import normalize_sigma, powder_average
+
+    # Synthetic 2x2x2 volume with s/mm² jittered b-values: b0={0, 5}, b1={995, 1005}, b2={2990, 3010}
+    bvals = np.array([0.0, 5.0, 995.0, 1005.0, 2990.0, 3010.0], dtype=float)
+    deltas = np.full(6, 20.0, dtype=float)
+    dwi = np.zeros((2, 2, 2, 6), dtype=float)
+    dwi[..., 0] = 100.0
+    dwi[..., 1] = 100.0
+    dwi[..., 2] = 60.0
+    dwi[..., 3] = 60.0
+    dwi[..., 4] = 20.0
+    dwi[..., 5] = 20.0
+    noisemap = np.full((2, 2, 2), 2.0, dtype=float)
+
+    dwi_p = str(tmp_path / "dwi.nii.gz")
+    bval_p = str(tmp_path / "dwi.bval")
+    delta_p = str(tmp_path / "dwi.delta")
+    noise_p = str(tmp_path / "noise.nii.gz")
+    out_dir = tmp_path / "out"
+    out_dir.mkdir(exist_ok=True)
+    out_p = str(out_dir)
+    nib.save(nib.Nifti1Image(dwi, np.eye(4)), dwi_p)
+    nib.save(nib.Nifti1Image(noisemap, np.eye(4)), noise_p)
+    np.savetxt(bval_p, bvals)
+    np.savetxt(delta_p, deltas)
+
+    with pytest.warns(UserWarning, match="s/mm"):
+        pa_path, pa_b_path, pa_d_path, _ = powder_average(
+            dwi_p, bval_p, delta_p, None, out_p, b0_threshold=0.05, b_tol=0.05
+        )
+    pa_b = np.loadtxt(pa_b_path)
+    pa_img = nib.load(pa_path).get_fdata()
+    assert pa_b.shape == (2,)
+    np.testing.assert_allclose(pa_b, [1.0, 3.0], atol=1e-3)
+    np.testing.assert_allclose(pa_img[..., 0], 0.6, atol=1e-6)
+    np.testing.assert_allclose(pa_img[..., 1], 0.2, atol=1e-6)
+
+    with pytest.warns(UserWarning, match="s/mm"):
+        sig_path = normalize_sigma(dwi_p, noise_p, bval_p, out_p, b0_threshold=0.05)
+    norm_sig = nib.load(sig_path).get_fdata()
+    np.testing.assert_allclose(norm_sig, 0.02, atol=1e-6)
+
+
+def test_cli_dispatcher_and_new_flags():
+    """Unified `gmsk` dispatcher and `--seed` / `--b0_threshold` / `--b_tol` CLI flags work cleanly."""
+    from graymatter_swissknife.__main__ import main as gmsk_main
+
+    assert gmsk_main(["--version"]) == 0
+    assert gmsk_main(["--help"]) == 0
+    assert gmsk_main(["unknown-cmd"]) == 2
+
+    args = build_est_parser().parse_args(
+        [
+            "Smex",
+            "dwi.nii.gz",
+            "dwi.bval",
+            "dwi.delta",
+            "noise.nii.gz",
+            "out_dir",
+            "--seed",
+            "42",
+            "--b0_threshold",
+            "0.02",
+            "--b_tol",
+            "0.0",
+        ]
+    )
+    assert args.seed == 42
+    assert args.b0_threshold == pytest.approx(0.02)
+    assert args.b_tol == pytest.approx(0.0)

@@ -1,7 +1,7 @@
 import os
 import numpy as np
 import nibabel as nib
-from src.graymatter_swissknife.estimate_model_noiseless import estimate_model_noiseless
+from graymatter_swissknife.estimate_model_noiseless import estimate_model_noiseless
 
 
 def test_estimate_model_noiseless():
@@ -63,8 +63,8 @@ def test_estimate_model_noiseless():
     assert np.all(np.isfinite(mse_data[mask]))
 
     # Verify v2.0.0 optimized grid achieves equal or lower mean MSE than legacy models_ref
-    from src.graymatter_swissknife.models.NEXI import Nexi
-    from src.graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+    from graymatter_swissknife.models.NEXI import Nexi
+    from graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
 
     pa_ref = nib.load('tests/graymatter_swissknife/data/powderaverage_dwi_ref.nii.gz').get_fdata()
     acq = AcquisitionParameters(
