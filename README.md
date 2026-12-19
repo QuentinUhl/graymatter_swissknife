@@ -27,12 +27,13 @@
 
 ## Installation
 
+Requires **Python ≥ 3.11**.
+
 ```console
-pip install numpy nibabel tqdm joblib scipy xgboost scikit-learn matplotlib
 pip install graymatter_swissknife
 ```
 
-For maximum speed on finite-pulse `SMEX` / `SANDIX` (optional Numba JIT acceleration, ~150–270× faster than legacy `SMEX`):
+For maximum speed on `NEXI`, `SMEX`, and `SANDIX` (optional Numba JIT acceleration, ~140–370× faster per call and ~1000× faster grid search):
 
 ```console
 pip install "graymatter_swissknife[fast]"
@@ -64,7 +65,7 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `delta_path`: The path to the file containing the Δ of each volume in the DWI data, in ms. Δ is the time at the beginning of the second gradient pulse in the PGSE sequence.
 
-`small_delta` (float): The value of δ in your protocol, in ms. δ is the duration of a gradient pulse. A future update will allow multiple δ in the protocol.
+`small_delta` (float or str): The gradient pulse duration δ in ms. Pass either a single `float` (constant δ across all volumes) or a path to a `.sdelta` text file with one δ value per volume (multi-δ protocols). Optional for narrow-pulse `Nexi`.
 
 `lowb_noisemap_path`: The path to the noisemap calculated using only the small b-values (b < 2 ms/µm²) and Marchenko-Pastur principal component analysis (MP-PCA) denoising. This noisemap is used to calculate the signal-to-noise ratio (SNR) of the data. To get your estimates without noise correction, e.g. if you don't have any noisemap, use the function `estimate_model_noiseless` instead (Not recommended).
 
@@ -76,7 +77,7 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `fixed_parameters` (Optional): Allows to fix some parameters of the model if not set to None. Tuple of fixed parameters for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). Example of use: Fix $D_i$ to 2.0µm²/ms and $D_e$ to 1.0µm²/ms in the NEXI model by specifying fixed_parameters=(None, 2.0 , 1.0, None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
 
-`adjust_parameter_limits` (Optional): Allows to redefine some parameter limits of the model if not set to None. Tuple of adjusted parameter limits for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). This will have no effect on the fixed parameters (if set in fixed_parameters). Example of use: Fix $D_i$ limits to (1.5-2.5)µm²/ms and $D_e$ to (0.5-1.5)µm²/ms in the NEXI model by specifying fixed_parameters=(None, (1.5, 2.5) , (0.5, 1.5), None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
+`adjust_parameter_limits` (Optional): Allows to redefine some parameter limits of the model if not set to None. Tuple of adjusted parameter limits for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). This will have no effect on the fixed parameters (if set in fixed_parameters). Example of use: Adjust $D_i$ limits to (1.5, 2.5) µm²/ms and $D_e$ to (0.5, 1.5) µm²/ms in the NEXI model by specifying `adjust_parameter_limits=(None, (1.5, 2.5), (0.5, 1.5), None)`. For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
 
 `nls_optimizer` (Optional): Optimization algorithm used for Non-Linear Least Squares (`'l-bfgs-b'` by default, or `'trf'` for Trust-Region Reflective and `'lm'` for projected Levenberg–Marquardt).
 
@@ -86,13 +87,11 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `debug`: Debug mode. The default is False.
 
-> ⚠️ <strong>Important Notice</strong>
+> **Compute requirements & NLS vs. XGBoost**
 >
-> This package is not designed to run on personal laptops. It requires at least a 20-CPU machine or a high-performance computing cluster.
+> With the v2.0.0 accelerated `NEXI` and `SMEX` solvers (`pip install "graymatter_swissknife[fast]"`), single-subject cortical fits run comfortably on a standard workstation or modern laptop. Multi-core workstations or HPC clusters remain recommended for whole-brain `SANDIX` fits and large multi-subject cohorts.
 >
-> Some models are computationally intensive. The NLS model is the recommended solution for achieving high-quality fits. While the XGBoost model can run on your laptop and produce nicer-looking images, its fitting quality is currently inferior and remains a work in progress.
->
-> XGBoost may be sufficient for certain applications, but we strongly encourage the use of the NLS model whenever possible.
+> **NLS** is the recommended method for unbiased parameter estimation. **XGBoost** is useful for rapid cohort-level inference (minutes across many subjects sharing the exact same protocol), but its accuracy depends closely on matching the training noise distribution and protocol.
 
 
 ### Fast XGBoost Estimation (Artificial Intelligence)
