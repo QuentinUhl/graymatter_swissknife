@@ -268,7 +268,7 @@ if __name__ == '__main__':
         description='Estimate the NEXI model parameters for a given set of preprocessed '
         'signals, providing the b-values and diffusion time.'
     )
-    parser.add_argument('model_name', help='microstructure model name between Nexi, Smex, Sandi, Sandix and Gem. NexiDot is also possible.')
+    parser.add_argument('model_name', help='microstructure model name between Nexi, Smex, SmexLegacy, Sandi, and Sandix. NexiDot is also possible.')
     parser.add_argument('dwi_path', help='path to the preprocessed signals')
     # For conversion from b-values in s/µm² to b-values in ms/µm², divide by 1000
     parser.add_argument('bvals_path', help='path to the b-values (in ms/µm²) txt file')
