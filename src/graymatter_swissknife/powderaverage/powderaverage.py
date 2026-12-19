@@ -5,7 +5,35 @@ import numpy as np
 import nibabel as nib
 
 
-def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=False):
+def _load_per_volume_small_delta(small_delta):
+    """Return a 1D float array if `small_delta` is a file path or array-like, else None."""
+    if small_delta is None:
+        return None
+    if isinstance(small_delta, (str, os.PathLike)):
+        if os.path.isfile(small_delta):
+            arr = np.atleast_1d(np.loadtxt(small_delta).astype(float))
+            return arr if arr.size > 1 else None
+        return None
+    if np.isscalar(small_delta) or np.ndim(small_delta) == 0:
+        return None
+    return np.asarray(small_delta, dtype=float).ravel()
+
+
+def resolve_acq_small_delta(small_delta, out_path):
+    """Resolve `small_delta` for `AcquisitionParameters` (scalar float, None, or powder-averaged 1D array)."""
+    if small_delta is None:
+        return None
+    pa_sdelta_path = f'{out_path}/powderaverage.sdelta'
+    if _load_per_volume_small_delta(small_delta) is not None and os.path.isfile(pa_sdelta_path):
+        return np.loadtxt(pa_sdelta_path).astype(float)
+    if isinstance(small_delta, (str, os.PathLike)):
+        return float(np.loadtxt(small_delta)) if os.path.isfile(small_delta) else float(small_delta)
+    if np.isscalar(small_delta) or np.ndim(small_delta) == 0:
+        return float(small_delta)
+    return np.asarray(small_delta, dtype=float)
+
+
+def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_delta=None, debug=False):
     """
     Compute the powder average of the diffusion-weighted images.
 
@@ -43,7 +71,10 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
     powder_average_filename = f'{out_path}/powderaverage_dwi.nii.gz'
     updated_bvals_path = f'{out_path}/powderaverage.bval'
     updated_delta_path = f'{out_path}/powderaverage.delta'
+    updated_sdelta_path = f'{out_path}/powderaverage.sdelta'
     updated_mask_path = f'{out_path}/updated_mask.nii.gz'
+
+    sdeltavalues = _load_per_volume_small_delta(small_delta)
 
     compute_powder_average = False
     # If one or more files are missing, compute the powder average
@@ -55,6 +86,9 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
         compute_powder_average = True
     # Check delta file
     if not os.path.isfile(updated_delta_path):
+        compute_powder_average = True
+    # Check sdelta file if per-volume small_delta was provided
+    if sdeltavalues is not None and not os.path.isfile(updated_sdelta_path):
         compute_powder_average = True
     # Check mask file
     if not os.path.isfile(updated_mask_path):
@@ -71,35 +105,69 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
         pa_image = []
         pa_b = []
         pa_delta = []
-        for delta in np.unique(deltavalues):
-            # Find b0s
-            b0_selection = (deltavalues == delta) & (bvalues == 0)
-            nb_of_b0 = np.sum(b0_selection)
-            assert nb_of_b0 != 0
-            # Compute the mean of all b0 images to have one unique b0 image
-            if nb_of_b0 > 1:
-                b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
-            else:
-                b0_image = dwi_image[..., b0_selection][..., 0]
-            # Convert eventual negative values
-            b0_image = np.abs(b0_image)
-            # Replace 0 in b0_image by np.nan
-            b0_image[b0_image == 0] = np.nan
-            # Put the b0 image, b and delta inside the lists
-            pa_image.append((~np.isnan(b0_image)).astype(float))
-            pa_b.append(0)
-            pa_delta.append(delta)
-            # Sort the unique (non-zero) b-values per diffusion time
-            nonzero_b = np.sort(np.unique(bvalues[deltavalues == delta]))[1:]
-            for b in nonzero_b:
-                selection = (deltavalues == delta) & (bvalues == b)
-                norm_image = np.mean(dwi_image[..., selection], axis=-1)
-                # Compute the normalization inside the mask
-                norm_image = np.divide(norm_image, b0_image)
-                # Add all features to the lists
-                pa_image.append(norm_image)
-                pa_b.append(b)
+        pa_sdelta = []
+
+        if sdeltavalues is None:
+            for delta in np.unique(deltavalues):
+                # Find b0s
+                b0_selection = (deltavalues == delta) & (bvalues == 0)
+                nb_of_b0 = np.sum(b0_selection)
+                assert nb_of_b0 != 0
+                # Compute the mean of all b0 images to have one unique b0 image
+                if nb_of_b0 > 1:
+                    b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
+                else:
+                    b0_image = dwi_image[..., b0_selection][..., 0]
+                # Convert eventual negative values
+                b0_image = np.abs(b0_image)
+                # Replace 0 in b0_image by np.nan
+                b0_image[b0_image == 0] = np.nan
+                # Put the b0 image, b and delta inside the lists
+                pa_image.append((~np.isnan(b0_image)).astype(float))
+                pa_b.append(0)
                 pa_delta.append(delta)
+                # Sort the unique (non-zero) b-values per diffusion time
+                nonzero_b = np.sort(np.unique(bvalues[deltavalues == delta]))[1:]
+                for b in nonzero_b:
+                    selection = (deltavalues == delta) & (bvalues == b)
+                    norm_image = np.mean(dwi_image[..., selection], axis=-1)
+                    # Compute the normalization inside the mask
+                    norm_image = np.divide(norm_image, b0_image)
+                    # Add all features to the lists
+                    pa_image.append(norm_image)
+                    pa_b.append(b)
+                    pa_delta.append(delta)
+        else:
+            assert len(sdeltavalues) == len(bvalues), (
+                f"small_delta length ({len(sdeltavalues)}) must match number of DWI volumes ({len(bvalues)})."
+            )
+            nonzero_mask = bvalues != 0
+            unique_timing = sorted(set(zip(deltavalues[nonzero_mask], sdeltavalues[nonzero_mask], strict=True)))
+            for delta, sdelta in unique_timing:
+                # Prefer b0 volumes matching both (Delta, delta); fall back to matching Delta alone
+                b0_selection = (deltavalues == delta) & (sdeltavalues == sdelta) & (bvalues == 0)
+                if np.sum(b0_selection) == 0:
+                    b0_selection = (deltavalues == delta) & (bvalues == 0)
+                nb_of_b0 = np.sum(b0_selection)
+                assert nb_of_b0 != 0, f"No b=0 volume found for Delta={delta} ms, small_delta={sdelta} ms."
+                if nb_of_b0 > 1:
+                    b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
+                else:
+                    b0_image = dwi_image[..., b0_selection][..., 0]
+                b0_image = np.abs(b0_image)
+                b0_image[b0_image == 0] = np.nan
+                pa_image.append((~np.isnan(b0_image)).astype(float))
+                pa_b.append(0)
+                pa_delta.append(delta)
+                pa_sdelta.append(sdelta)
+                timing_sel = (deltavalues == delta) & (sdeltavalues == sdelta) & nonzero_mask
+                for b in np.sort(np.unique(bvalues[timing_sel])):
+                    selection = timing_sel & (bvalues == b)
+                    norm_image = np.divide(np.mean(dwi_image[..., selection], axis=-1), b0_image)
+                    pa_image.append(norm_image)
+                    pa_b.append(b)
+                    pa_delta.append(delta)
+                    pa_sdelta.append(sdelta)
         # Convert the list of powder averaged images into numpy array
         pa_image = np.stack(pa_image, axis=-1)
 
@@ -158,6 +226,9 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
         # Save b-values and diffusion times
         np.savetxt(updated_bvals_path, pa_b_no_b0, fmt='%1.3f')
         np.savetxt(updated_delta_path, pa_delta_no_b0, fmt='%1.3f')
+        if sdeltavalues is not None:
+            pa_sdelta_no_b0 = np.array(pa_sdelta)[without_b0]
+            np.savetxt(updated_sdelta_path, pa_sdelta_no_b0, fmt='%1.3f')
 
         logging.info("Powder average finished !")
 
@@ -284,6 +355,15 @@ def save_data_as_npz(
         logging.info(f"Meaningful signal shape : {signal.shape}")
         logging.info(f"Mask shape : {mask.shape}")
 
+    # Resolve powder-averaged small_delta if per-volume small_delta was saved
+    pa_sdelta_path = f'{out_path}/powderaverage.sdelta'
+    if _load_per_volume_small_delta(small_delta) is not None and os.path.isfile(pa_sdelta_path):
+        small_delta_to_save = np.loadtxt(pa_sdelta_path).astype(float)
+    elif isinstance(small_delta, (str, os.PathLike)):
+        small_delta_to_save = float(np.loadtxt(small_delta)) if os.path.isfile(small_delta) else float(small_delta)
+    else:
+        small_delta_to_save = small_delta
+
     if normalized_sigma_filename is not None:
         norm_sigma = nib.load(normalized_sigma_filename).get_fdata()
         norm_sigma = np.clip(norm_sigma, 1e-9, 100)
@@ -296,7 +376,7 @@ def save_data_as_npz(
             sigma=sigma,
             b=bval,
             delta=deltaval,
-            small_delta=small_delta,
+            small_delta=small_delta_to_save,
             mask=mask,
         )
     else:
@@ -305,7 +385,7 @@ def save_data_as_npz(
             signal=signal,
             b=bval,
             delta=deltaval,
-            small_delta=small_delta,
+            small_delta=small_delta_to_save,
             mask=mask,
         )
     return powder_average_signal_npz_filename

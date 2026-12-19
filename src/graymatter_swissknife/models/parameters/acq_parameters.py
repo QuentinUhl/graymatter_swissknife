@@ -12,9 +12,12 @@ class AcquisitionParameters(ABC):
         self.b = np.array(b)
         # time of the second pulse Δ
         self.delta = np.array(delta)
-        # gradient duration 𝛿
+        # gradient duration 𝛿 (scalar float or array matching b.shape)
         if small_delta is not None:
-            self.small_delta = small_delta
+            if np.isscalar(small_delta) or np.ndim(small_delta) == 0:
+                self.small_delta = float(small_delta)
+            else:
+                self.small_delta = np.asarray(small_delta, dtype=float)
             # diffusion time td
             self.td = self.delta - self.small_delta / 3
         else:

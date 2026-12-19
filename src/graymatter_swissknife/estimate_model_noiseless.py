@@ -2,7 +2,7 @@ import os
 import logging
 import argparse
 import numpy as np
-from .powderaverage.powderaverage import powder_average, save_data_as_npz
+from .powderaverage.powderaverage import powder_average, resolve_acq_small_delta, save_data_as_npz
 from .models.find_model import find_model
 from .models.parameters.acq_parameters import AcquisitionParameters
 from .models.parameters.save_parameters import save_estimations_as_nifti, save_initialization_as_nifti
@@ -83,11 +83,17 @@ def estimate_model_noiseless(
 
     # Convert into powder average
     powder_average_path, updated_bvals_path, updated_delta_path, updated_mask_path = powder_average(
-        dwi_path, bvals_path, delta_path, mask_path, out_path, debug=debug
+        dwi_path, bvals_path, delta_path, mask_path, out_path, small_delta=small_delta, debug=debug
     )
     # Model without Rician Mean correction
     powder_average_signal_npz_filename = save_data_as_npz(
-        powder_average_path, updated_bvals_path, updated_delta_path, updated_mask_path, out_path, debug=debug
+        powder_average_path,
+        updated_bvals_path,
+        updated_delta_path,
+        updated_mask_path,
+        out_path,
+        small_delta=small_delta,
+        debug=debug,
     )
 
     # Load the powder average signal, b-values and diffusion time (acquisition parameters)
@@ -96,7 +102,8 @@ def estimate_model_noiseless(
     voxel_nb = len(signal)
     bvals = powder_average_signal_npz['b']
     delta = powder_average_signal_npz['delta']
-    acq_param = AcquisitionParameters(bvals, delta, small_delta=small_delta)
+    acq_small_delta = resolve_acq_small_delta(small_delta, out_path)
+    acq_param = AcquisitionParameters(bvals, delta, small_delta=acq_small_delta)
 
     # Estimate the microstructure model parameters
 
@@ -319,6 +326,13 @@ def _str2bool(value):
     raise argparse.ArgumentTypeError(f"Boolean value expected, got '{value}'.")
 
 
+def _parse_small_delta(value):
+    try:
+        return float(value)
+    except ValueError:
+        return value
+
+
 def _build_arg_parser():
     parser = argparse.ArgumentParser(
         description='Estimate the NEXI model parameters for a given set of preprocessed '
@@ -335,7 +349,13 @@ def _build_arg_parser():
     parser.add_argument('out_path', help='path to the output folder')
     # potential arguments
     # Set to None if not provided
-    parser.add_argument('--small_delta', help='small delta (in ms)', required=False, type=float, default=None)
+    parser.add_argument(
+        '--small_delta',
+        help='small delta (in ms): single float or path to a .sdelta txt file',
+        required=False,
+        type=_parse_small_delta,
+        default=None,
+    )
     parser.add_argument('--mask_path', help='path to the mask', required=False, default=None)
     parser.add_argument('--fixed_parameters', help='tuple of fixed parameters', required=False, default=None)
     parser.add_argument(
