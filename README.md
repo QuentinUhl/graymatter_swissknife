@@ -12,7 +12,7 @@
 -----
 
 <div align="center">
-<img src="images/gm_swissknife_square_low_res.png" alt="GM SK logo" width="300" role="img">
+<img src="https://raw.githubusercontent.com/QuentinUhl/graymatter_swissknife/main/images/gm_swissknife_square_low_res.png" alt="GM SK logo" width="300" role="img">
 </div>
 
 
@@ -48,6 +48,10 @@ pip install "graymatter_swissknife[all]"    # Numba JIT + XGBoost ML extras
 > - **Removal of `GEM`**: `Gem` and `GemRiceMean` have been removed in v2.0.0 — see the note below.
 
 ## Usage
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/QuentinUhl/graymatter_swissknife/main/docs/assets/gm_models.png" alt="Overview of Gray Matter microstructure models implemented in graymatter_swissknife" width="680">
+</div>
 
 ### Estimate Gray Matter microstructure model parameters
 
