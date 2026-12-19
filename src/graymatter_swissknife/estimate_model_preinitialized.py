@@ -31,7 +31,7 @@ def estimate_model_preinitialized(
     save_nls_initialization=False,
     nls_optimizer='l-bfgs-b',
     n_cores=-1,
-    b0_threshold=0.05,
+    b0_threshold=0.01,
     b_tol=0.05,
     seed=None,
     debug=False,
@@ -404,10 +404,10 @@ def _build_arg_parser():
     )
     parser.add_argument(
         '--b0_threshold',
-        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.05)',
+        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.01; 0.0 for exact b=0)',
         required=False,
         type=float,
-        default=0.05,
+        default=0.01,
     )
     parser.add_argument(
         '--b_tol',

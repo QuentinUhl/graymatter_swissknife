@@ -73,8 +73,35 @@ def _cluster_nonzero_shells(bvalues, mask, b_tol=0.05):
     shells = []
     for cl in clusters:
         sel = mask & (bvalues >= cl[0]) & (bvalues <= cl[-1])
-        shells.append((float(np.mean(bvalues[sel])), sel))
+        mean_b = float(np.mean(bvalues[sel]))
+        if len(cl) > 1:
+            warnings.warn(
+                f"Grouping distinct b-values {np.round(cl, 4).tolist()} ms/µm² into a single shell "
+                f"(mean b={mean_b:.4f} ms/µm², b_tol={b_tol}). Set b_tol=0.0 to disable shell grouping.",
+                stacklevel=3,
+            )
+            logging.warning(
+                f"Grouped distinct b-values {np.round(cl, 4).tolist()} ms/µm² into shell b={mean_b:.4f} ms/µm² "
+                f"(b_tol={b_tol})."
+            )
+        shells.append((mean_b, sel))
     return shells
+
+
+def _warn_if_nonzero_b0(bvalues, is_b0, b0_threshold):
+    """Emit an explicit warning whenever nonzero b-values (0 < b <= b0_threshold) are treated as b=0."""
+    nonzero_b0 = np.sort(np.unique(bvalues[is_b0 & (bvalues > 0.0)]))
+    if nonzero_b0.size > 0:
+        warnings.warn(
+            f"Non-zero b-values {np.round(nonzero_b0, 4).tolist()} ms/µm² are <= b0_threshold ({b0_threshold} ms/µm²) "
+            "and are being treated as b=0 reference volumes for S0 normalization. "
+            "If these are genuine low-b diffusion shells, pass b0_threshold=0.0.",
+            stacklevel=3,
+        )
+        logging.warning(
+            f"Treating non-zero b-values {np.round(nonzero_b0, 4).tolist()} ms/µm² as b=0 "
+            f"(b0_threshold={b0_threshold} ms/µm²). Set b0_threshold=0.0 to require exact b=0."
+        )
 
 
 def powder_average(
@@ -84,7 +111,7 @@ def powder_average(
     mask_path,
     out_path,
     small_delta=None,
-    b0_threshold=0.05,
+    b0_threshold=0.01,
     b_tol=0.05,
     debug=False,
 ):
@@ -113,7 +140,9 @@ def powder_average(
         If True, print debug information. The default is False.
     b0_threshold : float, optional
         Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
-        Default is `0.05` (50 s/mm²), accommodating minor scanner gradient jitter.
+        Default is `0.01` (10 s/mm²), accommodating minor scanner cross-term jitter while
+        emitting a warning whenever any volume with `0 < b <= b0_threshold` is merged into b=0.
+        Set to `0.0` to require exact `b == 0`.
     b_tol : float, optional
         Tolerance (in ms/µm²) for grouping slightly jittered nonzero b-values into the
         same shell. Set to `0.0` for exact equality grouping. Default is `0.05`.
@@ -162,6 +191,7 @@ def powder_average(
         deltavalues = np.loadtxt(delta_path).astype(float)
         bvalues = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
         is_b0 = bvalues <= float(b0_threshold)
+        _warn_if_nonzero_b0(bvalues, is_b0, b0_threshold)
         nonzero_mask = ~is_b0
         # Initialize powder average image, b-values and diffusion times
         pa_image = []
@@ -292,7 +322,7 @@ def powder_average(
     return powder_average_filename, updated_bvals_path, updated_delta_path, updated_mask_path
 
 
-def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=0.05):
+def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=0.01):
     """
     Normalize the noisemap by the b0 image
 
@@ -308,7 +338,7 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_thres
         Path to the output folder
     b0_threshold : float, optional
         Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
-        Default is `0.05`.
+        Default is `0.01` (10 s/mm²); emits a warning if any `0 < b <= b0_threshold` volume is included.
 
     Returns
     -------
@@ -325,6 +355,7 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_thres
         b0_mask = bval <= float(b0_threshold)
         if not np.any(b0_mask):
             raise ValueError(f"No b=0 volume found (b <= {b0_threshold} ms/µm²) in {bvals_path}.")
+        _warn_if_nonzero_b0(bval, b0_mask, b0_threshold)
         b0 = dwi_nii.get_fdata()[..., b0_mask]
         b0 = np.mean(b0, axis=-1)
         # Load the noisemap

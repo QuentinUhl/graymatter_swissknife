@@ -503,10 +503,17 @@ def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
     np.savetxt(bval_p, bvals)
     np.savetxt(delta_p, deltas)
 
-    with pytest.warns(UserWarning, match="s/mm"):
+    import warnings
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         pa_path, pa_b_path, pa_d_path, _ = powder_average(
-            dwi_p, bval_p, delta_p, None, out_p, b0_threshold=0.05, b_tol=0.05
+            dwi_p, bval_p, delta_p, None, out_p, b0_threshold=0.01, b_tol=0.05
         )
+    msgs = [str(w.message) for w in caught]
+    assert any("s/mm" in m for m in msgs)
+    assert any("b0_threshold" in m for m in msgs)
+    assert any("b_tol" in m for m in msgs)
     pa_b = np.loadtxt(pa_b_path)
     pa_img = nib.load(pa_path).get_fdata()
     assert pa_b.shape == (2,)
@@ -514,8 +521,12 @@ def test_powder_average_b_unit_conversion_and_shell_tolerance(tmp_path):
     np.testing.assert_allclose(pa_img[..., 0], 0.6, atol=1e-6)
     np.testing.assert_allclose(pa_img[..., 1], 0.2, atol=1e-6)
 
-    with pytest.warns(UserWarning, match="s/mm"):
-        sig_path = normalize_sigma(dwi_p, noise_p, bval_p, out_p, b0_threshold=0.05)
+    with warnings.catch_warnings(record=True) as caught_sig:
+        warnings.simplefilter("always")
+        sig_path = normalize_sigma(dwi_p, noise_p, bval_p, out_p, b0_threshold=0.01)
+    sig_msgs = [str(w.message) for w in caught_sig]
+    assert any("s/mm" in m for m in sig_msgs)
+    assert any("b0_threshold" in m for m in sig_msgs)
     norm_sig = nib.load(sig_path).get_fdata()
     np.testing.assert_allclose(norm_sig, 0.02, atol=1e-6)
 

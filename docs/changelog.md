@@ -12,7 +12,7 @@
     - Optimized multi-dimensional grid search (log-spaced `t_ex`/`rs`, $D_i \ge D_e$ pre-filtering, balanced grid resolutions, fused Numba noiseless argmin) and chunked `nls_parallel` worker dispatch to eliminate per-voxel IPC overhead.
 - **Robust `b`-value handling & deterministic seeding**:
     - Automatic unit conversion (`s/mm²` $\to$ `ms/µm²` with warning when $\max(b) > 100$) applied *before* shell grouping in both `powder_average` and `normalize_sigma`.
-    - Configurable `b0_threshold` (default `0.05` $\text{ms}/\mu\text{m}^2$) and `b_tol` (default `0.05` $\text{ms}/\mu\text{m}^2$) to handle minor scanner $b$-value jitter cleanly.
+    - Configurable `b0_threshold` (default `0.01` $\text{ms}/\mu\text{m}^2$) and `b_tol` (default `0.05` $\text{ms}/\mu\text{m}^2$) to handle minor scanner $b$-value jitter cleanly, with explicit warnings whenever any $b > 0$ volume is absorbed into $b = 0$ or distinct shells are merged.
     - Added optional `seed` argument across grid search, chunked NLS, and all estimation pipelines for bit-for-bit reproducibility invariant to `n_cores`.
 - **Multi-$\delta$ protocol support**:
     - `small_delta` now accepts either a scalar `float` or a path to a `.sdelta` per-volume text file (automatically powder-averaged into `powderaverage.sdelta`).

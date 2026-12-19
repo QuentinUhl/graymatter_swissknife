@@ -12,7 +12,7 @@ def compute_powder_average(
     out_path,
     mask_path=None,
     small_delta=None,
-    b0_threshold=0.05,
+    b0_threshold=0.01,
     b_tol=0.05,
     debug=False,
 ):
@@ -36,7 +36,7 @@ def compute_powder_average(
     small_delta : float or str, optional
         Pulse duration δ in ms (single float or path to a `.sdelta` file). Default is None.
     b0_threshold : float, optional
-        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0. Default is 0.05.
+        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0. Default is 0.01.
     b_tol : float, optional
         Shell clustering tolerance in ms/µm² (0.0 for exact equality). Default is 0.05.
     debug : bool, optional
@@ -108,10 +108,10 @@ def _build_arg_parser():
     )
     parser.add_argument(
         '--b0_threshold',
-        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.05)',
+        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.01; 0.0 for exact b=0)',
         required=False,
         type=float,
-        default=0.05,
+        default=0.01,
     )
     parser.add_argument(
         '--b_tol',
