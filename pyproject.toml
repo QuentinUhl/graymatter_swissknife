@@ -7,13 +7,8 @@ name = "graymatter_swissknife"
 dynamic = ["version"]
 description = 'Gray Matter Swiss Knife : Microstructure model estimators for gray matter diffusion MRI'
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.8"
 license = "Apache-2.0"
-
-[project.optional-dependencies]
-fast = [
-  "numba",
-]
 keywords = [
   "mri",
   "microstructure",
@@ -29,13 +24,28 @@ authors = [
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.7",
   "Programming Language :: Python :: 3.8",
   "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
+]
+dependencies = [
+  "numpy",
+  "scipy",
+  "nibabel",
+  "tqdm",
+  "joblib",
+  "xgboost",
+  "scikit-learn",
+  "matplotlib",
+]
+
+[project.optional-dependencies]
+fast = [
+  "numba",
 ]
 
 [project.urls]
@@ -56,7 +66,8 @@ dependencies = [
   "coverage[toml]>=6.5",
   "pytest",
   "xgboost",
-  "scikit-learn"
+  "scikit-learn",
+  "matplotlib",
 ]
 [tool.hatch.envs.default.scripts]
 test = "pytest {args:tests}"
@@ -102,8 +113,10 @@ line-length = 120
 skip-string-normalization = true
 
 [tool.ruff]
-target-version = "py37"
+target-version = "py38"
 line-length = 120
+
+[tool.ruff.lint]
 select = [
   "A",
   "ARG",
@@ -146,13 +159,13 @@ unfixable = [
   "F401",
 ]
 
-[tool.ruff.isort]
+[tool.ruff.lint.isort]
 known-first-party = ["graymatter_swissknife"]
 
-[tool.ruff.flake8-tidy-imports]
+[tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 # Tests can use magic values, assertions, and relative imports
 "tests/**/*" = ["PLR2004", "S101", "TID252"]
 
