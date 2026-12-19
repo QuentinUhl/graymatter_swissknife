@@ -1,15 +1,13 @@
-from functools import lru_cache
 import itertools
 import logging
 from typing import Any
 
 from joblib import Parallel, delayed
 import numpy as np
-from scipy.special import hyp1f1
 from tqdm import tqdm
 
 from ..models.noise.folded_normal_mean import folded_normal_mean
-from ..models.noise.rice_mean import rice_mean
+from ..models.noise.rice_mean import RICE_N_LUT, RICE_U_MAX, get_rice_hermite_lut, rice_mean
 
 nb: Any = None
 try:
@@ -20,55 +18,20 @@ try:
 except ImportError:  # pragma: no cover
     HAS_NUMBA = False
 
-_RICE_U_MAX = 20.0
-_RICE_N_LUT = 4097
+_RICE_U_MAX = RICE_U_MAX
+_RICE_N_LUT = RICE_N_LUT
 _LOG_SCALE_PARAMS = {"t_ex", "rs"}
 
 
-@lru_cache(maxsize=1)
 def _get_rice_hermite_lut():
-    """Precompute exact cubic-Hermite lookup table for g(u) = sqrt(pi/2) * 1F1(-1/2, 1, -u^2/2).
-
-    Achieves max relative error < 6e-13 over all u >= 0 when paired with the 4-term
-    asymptotic expansion for u >= 20.
-    """
-    u_grid = np.linspace(0.0, _RICE_U_MAX, _RICE_N_LUT, dtype=np.float64)
-    h = _RICE_U_MAX / (_RICE_N_LUT - 1)
-    x_grid = -0.5 * u_grid * u_grid
-    g_vals = np.ascontiguousarray(np.sqrt(np.pi / 2.0) * hyp1f1(-0.5, 1.0, x_grid), dtype=np.float64)
-    gp_h = np.ascontiguousarray(np.sqrt(np.pi / 2.0) * 0.5 * u_grid * hyp1f1(0.5, 2.0, x_grid) * h, dtype=np.float64)
-    return g_vals, gp_h, 1.0 / h
+    """Return `(g_vals, gp_h, inv_h)` from the shared cubic-Hermite LUT in `rice_mean`."""
+    g_vals, gp_h, _, _, inv_h = get_rice_hermite_lut()
+    return g_vals, gp_h, inv_h
 
 
 def _rice_mean_lut_np(nu, sigma):
-    """Fast exact vectorized rice_mean via cubic-Hermite LUT + asymptotic expansion (< 6e-13 rel err)."""
-    if sigma == 0.0:
-        return nu
-    g_vals, gp_h, inv_h = _get_rice_hermite_lut()
-    inv_sigma = 1.0 / sigma
-    u = np.abs(nu) * inv_sigma
-    out = np.empty_like(u, dtype=np.float64)
-    m_lut = u < _RICE_U_MAX
-    if np.any(m_lut):
-        ul = u[m_lut]
-        pos = ul * inv_h
-        idx = np.minimum(pos.astype(np.int64), _RICE_N_LUT - 2)
-        t = pos - idx
-        t2 = t * t
-        t3 = t2 * t
-        out[m_lut] = sigma * (
-            (2.0 * t3 - 3.0 * t2 + 1.0) * g_vals[idx]
-            + (t3 - 2.0 * t2 + t) * gp_h[idx]
-            + (-2.0 * t3 + 3.0 * t2) * g_vals[idx + 1]
-            + (t3 - t2) * gp_h[idx + 1]
-        )
-    if np.any(~m_lut):
-        ua = u[~m_lut]
-        inv_u2 = 1.0 / (ua * ua)
-        out[~m_lut] = (
-            sigma * ua * (1.0 + inv_u2 * (0.5 + inv_u2 * (0.125 + inv_u2 * (0.1875 + inv_u2 * (75.0 / 128.0)))))
-        )
-    return out
+    """Fast exact vectorized rice_mean via shared cubic-Hermite LUT."""
+    return rice_mean(nu, sigma)
 
 
 if HAS_NUMBA:
@@ -194,7 +157,15 @@ def _rician_argmin_batch(signal, sigma, signal_dict, parameters, use_numba=None)
 
 
 def find_nls_initialization(
-    signal, sigma, nb_estimates, acq_param, microstruct_model, grid_search_param_lim, grid_search_nb_points, debug=False
+    signal,
+    sigma,
+    nb_estimates,
+    acq_param,
+    microstruct_model,
+    grid_search_param_lim,
+    grid_search_nb_points,
+    debug=False,
+    seed=None,
 ):
     """
     Find the initialization of the Non-linear least squares algorithm.
@@ -306,11 +277,12 @@ def find_nls_initialization(
         logging.info(f'initial_gt shape : {initial_gt.shape}')
 
     # Add randomness to the initial GT (multiplicative in log-space for log-sampled params, clamped to bounds)
+    rng = np.random.default_rng(seed) if seed is not None else None
     for parameter in range(n_moving_param):
         lo, hi = float(grid_search_param_lim[parameter][0]), float(grid_search_param_lim[parameter][1])
         if lo == hi:
             continue
-        u = np.random.rand(nb_estimates) - 0.5
+        u = (rng.random(nb_estimates) if rng is not None else np.random.rand(nb_estimates)) - 0.5
         if is_log_param[parameter]:
             log_step = (np.log(hi) - np.log(lo)) / (grid_search_nb_points[parameter] + 1)
             initial_gt[:, parameter] *= np.exp((1 + overlap) * log_step * u)

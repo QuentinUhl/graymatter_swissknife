@@ -3,7 +3,7 @@ import logging
 import numpy as np
 import scipy.optimize as op
 from tqdm import tqdm
-from joblib import Parallel, delayed
+from joblib import Parallel, delayed, effective_n_jobs
 
 SUPPORTED_OPTIMIZERS = ("l-bfgs-b", "trf", "lm")
 
@@ -17,21 +17,22 @@ def _normalize_optimizer(optimizer):
     return opt
 
 
-def _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt):
+def _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt, rng=None):
     n_params = microstruct_model.n_params
+    uniform = rng.uniform if rng is not None else np.random.uniform
     if initial_gt is not None:
         x_0 = np.array(initial_gt, dtype=float, copy=True)
     else:
         x_0 = np.empty((n_params,), dtype=float)
         for ind_p in range(n_params):
-            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
+            x_0[ind_p] = uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
         for constraint in microstruct_model.constraints:
             x_0 = constraint(x_0)
 
     if np.any(np.isnan(x_0)) | np.any(np.isinf(x_0)):
         x_0 = np.empty((n_params,), dtype=float)
         for ind_p in range(n_params):
-            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
+            x_0[ind_p] = uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
         for constraint in microstruct_model.constraints:
             x_0 = constraint(x_0)
     return x_0
@@ -194,7 +195,15 @@ def _solve_projected_lm(target_signal, microstruct_model, acq_param, nls_param_l
 ####################################################################
 
 
-def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=None, optimizer='l-bfgs-b'):
+def nls_loop(
+    target_signal,
+    microstruct_model,
+    acq_param,
+    nls_param_lim,
+    initial_gt=None,
+    optimizer='l-bfgs-b',
+    rng=None,
+):
     """
     Non-linear least squares algorithm for a single ground truth.
     :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
@@ -204,11 +213,12 @@ def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial
     :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
     :param optimizer: optimization backend: 'l-bfgs-b' (default), 'trf' (Trust-Region Reflective),
         or 'lm' (projected Levenberg-Marquardt).
+    :param rng: optional numpy.random.Generator for reproducible random fallback initialization.
     :return: x_sol: estimated ground truth
     :return: x_0: initial ground truth
     """
     opt = _normalize_optimizer(optimizer)
-    x_0 = _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt)
+    x_0 = _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt, rng=rng)
 
     if opt == "trf":
         x_sol = _solve_trf(target_signal, microstruct_model, acq_param, nls_param_lim, x_0)
@@ -232,6 +242,41 @@ def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial
     return [x_sol, x_0]
 
 
+def _nls_chunk_worker(
+    signal_chunk,
+    initial_gt_chunk,
+    microstruct_model,
+    acq_param,
+    nls_param_lim,
+    max_nls_verif,
+    opt,
+    chunk_seeds,
+):
+    """Run verified NLS on a contiguous slice of voxels inside a single worker process."""
+    m = len(signal_chunk)
+    n_params = microstruct_model.n_params
+    sol_chunk = np.empty((m, n_params), dtype=np.float64)
+    x0_chunk = np.empty((m, n_params), dtype=np.float64)
+    verif_failed = 0
+    for j in range(m):
+        init_j = None if initial_gt_chunk is None else initial_gt_chunk[j]
+        rng_j = np.random.default_rng(int(chunk_seeds[j])) if chunk_seeds is not None else None
+        res_sol, res_x0, failed = nls_loop_verified(
+            signal_chunk[j],
+            microstruct_model,
+            acq_param,
+            nls_param_lim,
+            init_j,
+            max_nls_verif,
+            opt,
+            rng=rng_j,
+        )
+        sol_chunk[j] = res_sol
+        x0_chunk[j] = res_x0
+        verif_failed += failed
+    return sol_chunk, x0_chunk, verif_failed
+
+
 def nls_parallel(
     signal,
     N,
@@ -242,6 +287,7 @@ def nls_parallel(
     initial_gt=None,
     n_cores=-1,
     optimizer='l-bfgs-b',
+    seed=None,
 ):
     """Parallelized Non-Linear Least Squares parameter estimation across voxels.
 
@@ -268,6 +314,9 @@ def nls_parallel(
     optimizer : {'l-bfgs-b', 'trf', 'lm'}, optional
         Optimization backend: `'l-bfgs-b'` (default), `'trf'` (Trust-Region Reflective),
         or `'lm'` (projected Levenberg-Marquardt).
+    seed : int or None, optional
+        Random seed for deterministic per-voxel fallback initializations and border-touch
+        restarts (invariant to `n_cores`). Default is None.
 
     Returns
     -------
@@ -277,32 +326,58 @@ def nls_parallel(
         Initial parameter vectors corresponding to the best solution.
     """
     opt = _normalize_optimizer(optimizer)
-    x_0 = np.empty([N, microstruct_model.n_params])
-    x_sol = np.empty([N, microstruct_model.n_params])
-    if initial_gt is None:
-        initial_gt = [None for _ in range(N)]
+    x_0 = np.empty([N, microstruct_model.n_params], dtype=np.float64)
+    x_sol = np.empty([N, microstruct_model.n_params], dtype=np.float64)
+    if N == 0:
+        return x_sol, x_0
+
+    voxel_seeds = (
+        np.random.default_rng(seed).integers(0, 2**63 - 1, size=N, dtype=np.int64) if seed is not None else None
+    )
+
     logging.info(f'Running Parallelized Non-linear Least Squares (optimizer={opt})')
     if hasattr(microstruct_model, 'get_mse_jacobian') or hasattr(microstruct_model, 'get_jacobian'):
         logging.info("Optimization using implemented jacobian.")
     else:
         logging.info("Warning : Jacobian not implemented for this model. Optimization will be slower.")
-    x_parallel = Parallel(n_jobs=n_cores)(
-        delayed(nls_loop_verified)(
-            signal[irunning],
+
+    eff_jobs = effective_n_jobs(n_cores)
+    if eff_jobs <= 1 or N <= 32:
+        sol_all, x0_all, verif_failed_count = _nls_chunk_worker(
+            signal[:N],
+            None if initial_gt is None else initial_gt[:N],
             microstruct_model,
             acq_param,
             nls_param_lim,
-            initial_gt[irunning],
             max_nls_verif,
             opt,
+            voxel_seeds,
         )
-        for irunning in tqdm(range(N))
-    )
-    verif_failed_count = 0
-    for index in range(N):
-        x_sol[index] = x_parallel[index][0]
-        x_0[index] = x_parallel[index][1]
-        verif_failed_count += x_parallel[index][2]
+        x_sol[:] = sol_all
+        x_0[:] = x0_all
+    else:
+        n_chunks = min(N, max(eff_jobs * 4, 1))
+        edges = np.linspace(0, N, n_chunks + 1, dtype=int)
+        slices = [(int(edges[k]), int(edges[k + 1])) for k in range(n_chunks) if edges[k + 1] > edges[k]]
+        chunk_results = Parallel(n_jobs=n_cores)(
+            delayed(_nls_chunk_worker)(
+                signal[i0:i1],
+                None if initial_gt is None else initial_gt[i0:i1],
+                microstruct_model,
+                acq_param,
+                nls_param_lim,
+                max_nls_verif,
+                opt,
+                None if voxel_seeds is None else voxel_seeds[i0:i1],
+            )
+            for i0, i1 in tqdm(slices)
+        )
+        verif_failed_count = 0
+        for (i0, i1), (sol_c, x0_c, failed_c) in zip(slices, chunk_results, strict=True):
+            x_sol[i0:i1] = sol_c
+            x_0[i0:i1] = x0_c
+            verif_failed_count += failed_c
+
     logging.info(f"Failed {max_nls_verif}-times border verification procedure : {verif_failed_count} out of {N}")
     logging.info('Non-linear Least Squares completed')
     return x_sol, x_0
@@ -332,6 +407,7 @@ def nls_loop_verified(
     initial_gt=None,
     max_nls_verif=5,
     optimizer='l-bfgs-b',
+    rng=None,
 ):
     """
     Verification of each NLS loop max_nls_verif times, always keeping the lowest-MSE solution across restarts.
@@ -342,7 +418,9 @@ def nls_loop_verified(
         val = float(np.sum(np.square(r)))
         return val if np.isfinite(val) else np.inf
 
-    x_sol, x_0 = nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt, optimizer=optimizer)
+    x_sol, x_0 = nls_loop(
+        target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt, optimizer=optimizer, rng=rng
+    )
     best_x_sol, best_x_0 = x_sol, x_0
     best_mse = _mse(x_sol)
 
@@ -354,10 +432,16 @@ def nls_loop_verified(
     while touch_border(best_x_sol, nls_param_lim, microstruct_model.n_params) and iter_nb < max_nls_verif:
         restart_init = None
         if has_nc and sigma_fixed is not None:
-            restart_init = _prepare_initial_point(microstruct_model, nls_param_lim, None)
+            restart_init = _prepare_initial_point(microstruct_model, nls_param_lim, None, rng=rng)
             restart_init[-1] = sigma_fixed
         cand_sol, cand_x0 = nls_loop(
-            target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=restart_init, optimizer=optimizer
+            target_signal,
+            microstruct_model,
+            acq_param,
+            nls_param_lim,
+            initial_gt=restart_init,
+            optimizer=optimizer,
+            rng=rng,
         )
         cand_mse = _mse(cand_sol)
         if cand_mse < best_mse:
