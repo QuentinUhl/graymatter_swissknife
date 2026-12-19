@@ -1,9 +1,11 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .functions.scipy_sandix import (
-    sandix_signal_from_vector,
     sandix_jacobian_from_vector,
+    sandix_mse_and_jacobian,
     sandix_optimized_mse_jacobian,
+    sandix_signal_batch,
+    sandix_signal_from_vector,
 )
 
 
@@ -56,6 +58,11 @@ class Sandix(MicroStructModel):
         return sandix_signal_from_vector(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
 
     @classmethod
+    def get_signal_batch(cls, parameters_batch, acq_parameters):
+        """Fast exact batched signal evaluation for dictionary / grid search."""
+        return sandix_signal_batch(parameters_batch, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
+
+    @classmethod
     def get_jacobian(cls, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
         return sandix_jacobian_from_vector(
@@ -67,6 +74,18 @@ class Sandix(MicroStructModel):
         return None
 
     # Optimized methods for Non-linear Least Squares
+    @classmethod
+    def get_mse_and_jacobian(cls, parameters, acq_parameters, signal_gt):
+        """Compute scalar MSE and its analytical gradient in a single pass."""
+        return sandix_mse_and_jacobian(
+            parameters,
+            acq_parameters.b,
+            acq_parameters.delta,
+            acq_parameters.small_delta,
+            signal_gt,
+            acq_parameters.ndim,
+        )
+
     @classmethod
     def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
         """Get jacobian of Mean Square Error from single Ground Truth."""

@@ -60,6 +60,41 @@ def sandi_signal_from_vector(param, b, delta, small_delta):
     return sandi_signal(param[0], param[1], param[2], param[3], param[4], b, delta, small_delta)
 
 
+def sandi_signal_batch(params, b, delta, small_delta):
+    """Exact batched SANDI signal evaluation for `params` of shape (P, 5) = [Di, De, f, rs, fs]."""
+    params = np.asarray(params, dtype=np.float64)
+    b_arr = np.asarray(b, dtype=np.float64)
+    out_shape = b_arr.shape
+    b_flat = b_arr.ravel()
+    delta_flat = np.broadcast_to(np.asarray(delta, dtype=np.float64), out_shape).ravel()
+    sdelta_flat = np.broadcast_to(np.asarray(small_delta, dtype=np.float64), out_shape).ravel()
+
+    Di = params[:, 0:1]
+    De = params[:, 1:2]
+    f = params[:, 2:3]
+    rs = params[:, 3]
+    fs = params[:, 4:5]
+
+    # Compute Murday-Cotts sphere signal once per unique radius
+    unique_r, inv_idx = np.unique(rs, return_inverse=True)
+    sphere_table = np.empty((len(unique_r), len(b_flat)), dtype=np.float64)
+    for idx, r_val in enumerate(unique_r):
+        sphere_table[idx] = sphere_murdaycotts(float(r_val), 3.0, b_flat, delta_flat, sdelta_flat)
+    s_sphere = sphere_table[inv_idx]
+
+    b_row = b_flat[None, :]
+    bd = Di * b_row
+    s_neurite = np.divide(
+        np.sqrt(np.pi) * scipy.special.erf(np.sqrt(bd)),
+        np.sqrt(4.0 * bd),
+        out=np.ones_like(bd, dtype=np.float64),
+        where=bd != 0,
+    )
+    s_extra = np.exp(-De * b_row)
+    res = f * (fs * s_sphere + (1.0 - fs) * s_neurite) + (1.0 - f) * s_extra
+    return res.reshape((params.shape[0],) + out_shape)
+
+
 #######################################################################################################################
 # Sandi signal & jacobian concatenated
 #######################################################################################################################
@@ -99,12 +134,19 @@ def sandi_jacobian_from_vector(param, b, delta, small_delta):
 broad5 = lambda matrix: np.tile(matrix[..., np.newaxis], 5)
 
 
-def sandi_optimized_mse_jacobian(param, b, delta, small_delta, Y, protocol_ndim=2):
+def sandi_mse_and_jacobian(param, b, delta, small_delta, Y, protocol_ndim=2):
     sandi_vec, sandi_vec_jac = sandi_jacobian_from_vector(param, b, delta, small_delta)
+    diff = sandi_vec - Y
+    mse = float(np.sum(np.square(diff)))
     if protocol_ndim == 1:
-        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(sandi_vec - Y), axis=0)
+        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(diff), axis=0)
     elif protocol_ndim == 2:
-        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(sandi_vec - Y), axis=(0, 1))
+        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(diff), axis=(0, 1))
     else:
         raise NotImplementedError
+    return mse, mse_jacobian
+
+
+def sandi_optimized_mse_jacobian(param, b, delta, small_delta, Y, protocol_ndim=2):
+    _, mse_jacobian = sandi_mse_and_jacobian(param, b, delta, small_delta, Y, protocol_ndim=protocol_ndim)
     return mse_jacobian

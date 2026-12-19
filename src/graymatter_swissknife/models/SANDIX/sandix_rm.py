@@ -77,17 +77,25 @@ class SandixRiceMean(MicroStructModel):
 
     # Optimized methods for Non-linear Least Squares
     @classmethod
-    def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
-        """Get signal from single Ground Truth."""
+    def get_mse_and_jacobian(cls, parameters, acq_parameters, signal_gt):
+        """Compute scalar MSE and its analytical gradient in a single pass."""
         concatenated = sandix_concatenated_from_vector(
             parameters[:-1], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
         )
         signal, jacobian = concatenated[..., 0], concatenated[..., 1:]
         sandix_rm_signal_vec, sandix_rm_vec_jac = rice_mean_and_jacobian(signal, parameters[-1], dnu=jacobian)
+        diff = sandix_rm_signal_vec - signal_gt
+        mse = float(np.sum(np.square(diff)))
         if acq_parameters.ndim == 1:
-            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(sandix_rm_signal_vec - signal_gt), axis=0)
+            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(diff), axis=0)
         elif acq_parameters.ndim == 2:
-            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(sandix_rm_signal_vec - signal_gt), axis=(0, 1))
+            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(diff), axis=(0, 1))
         else:
             raise NotImplementedError
+        return mse, mse_jacobian
+
+    @classmethod
+    def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
+        """Get signal from single Ground Truth."""
+        _, mse_jacobian = cls.get_mse_and_jacobian(parameters, acq_parameters, signal_gt)
         return mse_jacobian
