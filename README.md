@@ -40,11 +40,11 @@ pip install "graymatter_swissknife[fast]"   # recommended (Numba JIT)
 pip install "graymatter_swissknife[all]"    # Numba JIT + XGBoost ML extras
 ```
 
-> **What's new in v2.0.0 — Improved `SMEX` solver, optional `TRF`/`LM` optimizers & `GEM` removal**
+> **What's new in v2.0.0 — Fast exact solvers across all models (`SMEX fast`, `NEXI fast`, `SANDI`/`SANDIX`), `TRF`/`LM` optimizers & `GEM` removal**
 >
-> - **Faster & exact `SMEX` (now default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: replaced the original RK45 + truncated 6-term BCH Jacobian with detailed-balance Pulse-1 symmetrization, 4th-order Commutator-Free Magnus integration (`CF4:2`, adaptive stepping, error `< 1e-7`), and an **exact analytical Fréchet derivative Jacobian**. This eliminates Jacobian-induced `L-BFGS-B` convergence failures at high $b D_i$ and accelerates evaluation by **~30–50× in pure NumPy** and **~150–270× with optional `numba`**.
-> - **Legacy `SMEX` preserved for reproducibility**: the original pre-v2.0.0 implementation remains available via `model_name='SmexLegacy'` (`SmexLegacy` / `SmexRiceMeanLegacy`, or `Smex(backend="legacy")` and `scipy_smex_legacy.py`). Exact codebases used in prior publications are also frozen at git tag **`v1.4.3`**.
-> - **Optional NLS optimizers**: `L-BFGS-B` remains the default (`nls_optimizer='l-bfgs-b'`), with Trust-Region Reflective (`nls_optimizer='trf'`) and projected Levenberg–Marquardt (`nls_optimizer='lm'`) now available as options.
+> - **`SMEX fast` (most notable update — default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: fixes the pre-v2.0.0 Jacobian & convergence issues at high $b D_i$ by replacing RK45 + truncated 6-term BCH with detailed-balance Pulse-1 symmetrization, 4th-order Commutator-Free Magnus (`CF4:2`, error `< 1e-7`), and an **exact analytical Fréchet Jacobian** (**~30–50× faster in NumPy**, **~150–270× faster with optional `numba`**). Legacy `SMEX` remains available via `model_name='SmexLegacy'` (`Smex(backend="legacy")`) and git tag **`v1.4.3`**.
+> - **Accelerated solvers & grid search across every model**: `NEXI fast` exact 32-point Gauss–Legendre kernels (**~140–370× faster** for `Nexi` and `NexiDot`), batched dictionary evaluation and single-pass `jac=True` for `Sandi` and `Sandix`, shared cubic-Hermite Rician lookup (**~350× faster**), log-spaced $t_{\text{ex}}$/$r_s$ grids with $D_i \ge D_e$ pre-filtering, and chunked parallel NLS.
+> - **New workflow & NLS options**: `nls_optimizer` (`'l-bfgs-b'` default, `'trf'`, `'lm'`), multi-$\delta$ (`.sdelta`) protocols, reproducible `seed`, standalone `clean_bvalues` / `gmsk clean-bvals`, and `gmsk` CLI commands.
 > - **Removal of `GEM`**: `Gem` and `GemRiceMean` have been removed in v2.0.0 — see the note below.
 
 ## Usage

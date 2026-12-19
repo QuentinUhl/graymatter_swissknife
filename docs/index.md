@@ -12,7 +12,7 @@
 It provides end-to-end powder averaging, Rician noise-floor correction, grid-search initialization, Non-Linear Least Squares (`L-BFGS-B`, `TRF`, projected `LM`), and optional XGBoost acceleration for:
 
 - **NEXI** (Neurite Exchange Imaging — narrow-pulse approximation)
-- **SMEX** (Standard Model with Exchange — finite gradient pulses, powered by the fast exact v2.0.0 solver)
+- **SMEX** (Standard Model with Exchange — finite gradient pulses)
 - **SANDI** (Soma And Neurite Density Imaging)
 - **SANDIX** (Soma And Neurite Density Imaging with eXchange)
 
@@ -22,9 +22,9 @@ It provides end-to-end powder averaging, Rician noise-floor correction, grid-sea
 </figure>
 
 !!! info "What's new in v2.0.0"
-    - **Fast & exact `SMEX` solver** (default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`): detailed-balance Pulse-1 symmetrization + 4th-order Commutator-Free Magnus (`CF4:2`) + exact analytical Fréchet Jacobian (**~30–50× faster in NumPy**, **~150–270× faster with optional `numba`**).
-    - **Reproducible legacy backend**: the pre-v2.0.0 SciPy `SMEX` solver remains available via `model_name="SmexLegacy"` (or `Smex(backend="legacy")`), and exact historical releases are frozen at git tag **`v1.4.3`**.
-    - **Optional NLS optimizers**: `nls_optimizer="l-bfgs-b"` (default), `"trf"` (Trust-Region Reflective), and `"lm"` (projected Levenberg–Marquardt).
+    - **`SMEX fast` (most notable update — default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: resolves pre-v2.0.0 Jacobian and convergence issues at high $b D_i$ via detailed-balance symmetrization, 4th-order Commutator-Free Magnus (`CF4:2`), and an exact analytical Fréchet Jacobian (**~30–50× faster in NumPy**, **~150–270× faster with `numba`**). The original SciPy solver remains available as `SmexLegacy` (`Smex(backend="legacy")`) and at git tag **`v1.4.3`**.
+    - **Exact accelerations across every model**: `NEXI fast` 32-point Gauss–Legendre kernels (**~140–370× faster** for `Nexi` and `NexiDot`), batched dictionary evaluation and single-pass `jac=True` for `Sandi` and `Sandix`, shared cubic-Hermite Rician lookup (**~350× faster**), log-spaced $t_{\text{ex}}$/$r_s$ grids with $D_i \ge D_e$ pre-filtering, and chunked parallel NLS — see [Fast Solvers & Performance](guides/solvers.md).
+    - **New fitting & workflow features**: optional `nls_optimizer` (`"l-bfgs-b"` default, `"trf"`, `"lm"`), multi-$\delta$ (`.sdelta`) protocol support, reproducible `seed`, standalone `clean_bvalues` / `gmsk clean-bvals` helper, and `gmsk` CLI entry points.
     - **Removal of `GEM`**: see [Models — Removal of GEM](models.md#removal-of-gem-in-v200) and [Changelog & Migration](changelog.md).
 
 ## Installation
@@ -37,7 +37,7 @@ Requires **Python ≥ 3.11**.
     pip install "graymatter_swissknife[fast]"
     ```
 
-    Installs `numba` for maximum throughput on finite-pulse `SMEX` and `SANDIX` (~150–270× faster than legacy `SMEX`).
+    Installs `numba` for maximum throughput across `NEXI`, `SMEX`, `NEXI-Dot`, `SANDI`, `SANDIX`, and Rician grid search (~140–370× faster forward kernels). Add `[all]` instead of `[fast]` if you also use optional XGBoost fitting.
 
 === "Standard (pure NumPy / SciPy)"
 
@@ -45,7 +45,7 @@ Requires **Python ≥ 3.11**.
     pip install graymatter_swissknife
     ```
 
-    Runs without `numba` using a mathematically identical vectorized NumPy backend (~30–50× faster than legacy `SMEX`).
+    Lightweight install (`numpy`, `scipy`, `nibabel`, `tqdm`, `joblib`) running the mathematically identical vectorized pure-NumPy solvers (~30–60× faster than `v1.4.3`).
 
 === "Development (with uv)"
 
@@ -81,7 +81,7 @@ Requires **Python ≥ 3.11**.
 === "CLI"
 
     ```bash
-    python -m graymatter_swissknife.estimate_model \
+    gmsk estimate \
         Smex \
         sub-01_dwi.nii.gz \
         sub-01_dwi.bval \
