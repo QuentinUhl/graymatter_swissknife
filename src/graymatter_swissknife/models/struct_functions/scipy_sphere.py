@@ -44,7 +44,7 @@ def sphere_murdaycotts(r, D0, b, big_delta, small_delta):
                       197.910231412418966])
     # Put the alphas in the last dimension
     alpha_shape = alpha.shape
-    for dim in range(np.max(np.ndim(big_delta), np.ndim(small_delta))):
+    for _ in range(max(np.ndim(big_delta), np.ndim(small_delta))):
         alpha_shape = (1,) + alpha_shape
     alpha = np.reshape(alpha, alpha_shape)
     # Compute the signal
@@ -100,7 +100,7 @@ def sphere_jacobian(r, D0, b, big_delta, small_delta):
                       197.910231412418966])
     # Put the alphas in the last dimension
     alpha_shape = alpha.shape
-    for dim in range(np.max(np.ndim(big_delta), np.ndim(small_delta))):
+    for _ in range(max(np.ndim(big_delta), np.ndim(small_delta))):
         alpha_shape = (1,) + alpha_shape
     alpha = np.reshape(alpha, alpha_shape)
     # Compute the signal
@@ -280,7 +280,7 @@ def moving_d0_sphere_jacobian(r, D0, b, big_delta, small_delta):
                       197.910231412418966])
     # Put the alphas in the last dimension
     alpha_shape = alpha.shape
-    for dim in range(np.max(np.ndim(big_delta), np.ndim(small_delta))):
+    for _ in range(max(np.ndim(big_delta), np.ndim(small_delta))):
         alpha_shape = (1,) + alpha_shape
     alpha = np.reshape(alpha, alpha_shape)
     # Compute the signal

@@ -65,11 +65,11 @@ def sandi_jacobian(Di, De, f, rs, fs, b, delta, small_delta):
     s_neurite_jac = neurite_jacobian(Di, b)
     s_extracellular_jac = extracellular_jacobian(De, b)
     signal = f * (fs * s_sphere + (1 - fs) * s_neurite) + (1 - f) * s_extracellular
-    jacobian = np.array([f * (1 - fs) * s_neurite_jac,
+    jacobian = np.stack([f * (1 - fs) * s_neurite_jac,
                          (1 - f) * s_extracellular_jac,
                          fs * s_sphere + (1 - fs) * s_neurite - s_extracellular,
                          f * fs * s_sphere_jac,
-                         f * (s_sphere - s_neurite)]).T
+                         f * (s_sphere - s_neurite)], axis=-1)
     return signal, jacobian
 
 

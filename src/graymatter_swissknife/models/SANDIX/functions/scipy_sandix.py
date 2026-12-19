@@ -4,16 +4,16 @@ Apache-2.0 license
 Copyright (c) 2023 Quentin Uhl, Ileana O. Jelescu
 smex_signal function is adapted and optimized from the code of Jonas Olesen, jonas@phys.au.dk
 
-Please cite 
+Please cite
 "Diffusion time dependence, power-law scaling, and exchange in gray matter"
 NeuroImage, Volume 251, 118976 (2022).
-https://doi.org/10.1016/j.neuroimage.2022.118976 
+https://doi.org/10.1016/j.neuroimage.2022.118976
 
-as well as my 2024 ISMRM abstract for this implementation:
-"GEM: a unifying model for Gray Matter microstructure", 
-Uhl, Q., Pavan, T., de Ridematten I., Nguyen-Duc, J., Jelescu, I.O., 2024. 
-in: Proc. Intl. Soc. Mag. Reson. Med. 2024. 
-Presented at the Annual Meeting of the ISMRM, Singapore, Singapore, p. 7970.
+and
+"Quantifying human gray matter microstructure using neurite exchange imaging (NEXI) and 300 mT/m gradients"
+Quentin Uhl, Tommaso Pavan, Malwina Molendowska, Derek K. Jones, Marco Palombo, Ileana Ozana Jelescu
+Imaging Neuroscience (2024) 2: 1-19.
+https://doi.org/10.1162/imag_a_00104
 """
 
 # Implementation of the SANDIX model in scipy

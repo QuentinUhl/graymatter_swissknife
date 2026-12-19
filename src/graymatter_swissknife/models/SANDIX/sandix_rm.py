@@ -19,23 +19,23 @@ class SandixRiceMean(MicroStructModel):
 
     def __init__(self, param_lim=classic_limits):
         super().__init__(name='SANDIX_Rice_Mean')
-        self.param_lim = param_lim
+        self.param_lim = np.array(param_lim, dtype=float, copy=True)
         self.constraints = [self.constr_on_diffusivities]
 
     @staticmethod
     def constr_on_diffusivities(param):
         if np.array(param).ndim == 1:
-            # Put Di>De
-            if param[0] < param[1]:
+            # Put Di>De (param = [t_ex, Di, De, f, rs, fs, sigma])
+            if param[1] < param[2]:
                 # exchange them
-                param[0], param[1] = param[1], param[0]
+                param[1], param[2] = param[2], param[1]
         elif np.array(param).ndim == 2:
             # Put Di>De
             for iset in range(len(param)):
                 # if Di < De of the set iset
-                if param[iset, 0] < param[iset, 1]:
+                if param[iset, 1] < param[iset, 2]:
                     # exchange them
-                    param[iset, 0], param[iset, 1] = param[iset, 1], param[iset, 0]
+                    param[iset, 1], param[iset, 2] = param[iset, 2], param[iset, 1]
         else:
             raise ValueError('Wrong dimension of parameters')
         return param

@@ -115,7 +115,7 @@ def M_dot_jac(x, b, t, tex, Di, De, Dp, f, f_dot):
 
 def nexi_dot_jacobian(tex, Di, De, Dp, f, f_dot, b, t):
     if tex == 0:
-        nexi_dot_jacobian_array = broad4(np.ones_like(b))
+        nexi_dot_jacobian_array = np.tile(np.ones_like(b, dtype=float)[..., np.newaxis], 5)
         nexi_dot_jacobian_array[..., 0] = -np.divide(f * Di * b / 3 + (1 - f) * Dp * b, t)
         nexi_dot_jacobian_array[..., 1] = -b * f / 3
         nexi_dot_jacobian_array[..., 2] = -b * (1 - f)

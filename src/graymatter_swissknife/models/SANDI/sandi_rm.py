@@ -18,7 +18,7 @@ class SandiRiceMean(MicroStructModel):
 
     def __init__(self, param_lim=classic_limits):
         super().__init__(name='SANDI_Rice_Mean')
-        self.param_lim = param_lim
+        self.param_lim = np.array(param_lim, dtype=float, copy=True)
         self.constraints = [self.constr_on_diffusivities]
 
     @staticmethod
