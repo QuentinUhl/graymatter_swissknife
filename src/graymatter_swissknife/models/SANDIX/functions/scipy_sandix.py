@@ -79,7 +79,7 @@ def sandix_signal_batch(params, b, delta, small_delta):
         sphere_table[idx] = sphere_murdaycotts(float(r_val), 3.0, b_flat, delta_flat, sdelta_flat)
     s_sphere = sphere_table[inv_idx]
 
-    # Batch-evaluate the SMEX-2 part with Numba/NumPy
+    # Batch-evaluate the SMEX fast part with Numba/NumPy
     smex_params = np.column_stack([params[:, 0], params[:, 1], params[:, 2], f_tilde])
     s_smex = smex_signal_batch(smex_params, b_flat, delta_flat, sdelta_flat)
 

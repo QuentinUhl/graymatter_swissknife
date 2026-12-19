@@ -116,7 +116,7 @@ def _expm2_sym_and_deriv_np(a, c, d):
 
 
 def _smex_pgse_signal_np(tex, Di, De, fi, bs, Dls, dls, TEs, R2i, R2e, eps2, w_gl, n_steps):
-    """Pure-NumPy vectorized SMEX-2 signal over all shells J and GL nodes W."""
+    """Pure-NumPy vectorized SMEX fast signal over all shells J and GL nodes W."""
     fe = 1.0 - fi
     inv_tex = 1.0 / tex if tex < 1e15 else 0.0
     rs = fe * inv_tex
@@ -203,7 +203,7 @@ def _smex_pgse_signal_np(tex, Di, De, fi, bs, Dls, dls, TEs, R2i, R2e, eps2, w_g
 
 
 def _smex_pgse_signal_and_jac_np(tex, Di, De, fi, bs, Dls, dls, eps2, w_gl, n_steps):
-    """Pure-NumPy vectorized SMEX-2 signal and EXACT analytical Frechet Jacobian w.r.t. [tex, Di, De, fi]."""
+    """Pure-NumPy vectorized SMEX fast signal and EXACT analytical Frechet Jacobian w.r.t. [tex, Di, De, fi]."""
     fe = 1.0 - fi
     inv_tex = 1.0 / tex if tex < 1e15 else 0.0
     inv_tex2 = inv_tex * inv_tex
@@ -728,7 +728,7 @@ if HAS_NUMBA:
 def smex_fast_signal(
     tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R2e=0.0, n_gl=20, n_steps=0, use_numba=None
 ):
-    """Compute the exact accelerated SMEX-2 powder-averaged PGSE signal.
+    """Compute the exact accelerated SMEX fast powder-averaged PGSE signal.
 
     Uses detailed-balance Pulse-1 symmetrization and 4th-order Commutator-Free Magnus
     (`CF4:2`) integration (Numba JIT when available, pure-NumPy fallback otherwise).
@@ -822,7 +822,7 @@ def smex_fast_signal(
 
 
 def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=20, n_steps=0, use_numba=None):
-    """Compute the exact accelerated SMEX-2 signal and analytical Fréchet Jacobian.
+    """Compute the exact accelerated SMEX fast signal and analytical Fréchet Jacobian.
 
     Parameters
     ----------
@@ -901,7 +901,7 @@ def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=2
 
 
 def smex_fast_batch(params, b, Delta, small_delta, TE=None, n_gl=20, n_steps=0, use_numba=None):
-    """Batched SMEX-2 forward evaluation for dictionary / grid-search initialization.
+    """Batched SMEX fast forward evaluation for dictionary / grid-search initialization.
 
     Parameters
     ----------

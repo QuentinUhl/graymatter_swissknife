@@ -22,7 +22,7 @@ from graymatter_swissknife.nls.nls import nls_loop, nls_loop_verified
 
 @pytest.mark.parametrize("use_numba", [False, True] if HAS_NUMBA else [False])
 def test_smex_fast_matches_legacy_signal(use_numba):
-    """Verify fast SMEX-2 matches original scipy_smex_legacy across wide parameters (1D and 2D grids)."""
+    """Verify SMEX fast matches original scipy_smex_legacy across wide parameters (1D and 2D grids)."""
     b_1d = np.array([1.0, 2.5, 5.0, 7.5, 10.0, 1.0, 2.5, 5.0, 10.0])
     Dl_1d = np.array([20.0, 20.0, 20.0, 20.0, 20.0, 45.0, 45.0, 45.0, 45.0])
     dl = 9.0
@@ -48,7 +48,7 @@ def test_smex_fast_matches_legacy_signal(use_numba):
 
 @pytest.mark.parametrize("use_numba", [False, True] if HAS_NUMBA else [False])
 def test_smex_fast_narrow_pulse_limit_matches_nexi(use_numba):
-    """At small_delta = 0, SMEX-2 must recover analytical NEXI to near machine precision."""
+    """At small_delta = 0, SMEX fast must recover analytical NEXI to near machine precision."""
     b = np.array([1.0, 2.5, 5.0, 10.0, 1.0, 5.0, 10.0])
     Dl = np.array([15.0, 15.0, 15.0, 15.0, 45.0, 45.0, 45.0])
     s_smex0 = smex_fast_signal(22.0, 2.4, 0.85, 0.48, b, Dl, 0.0, use_numba=use_numba)

@@ -1,6 +1,6 @@
 # Models & Core Solvers
 
-Model factory, acquisition parameter container, microstructure model classes, and fast SMEX-2 forward/Jacobian functions.
+Model factory, acquisition parameter container, microstructure model classes, and `NEXI fast` / `SMEX fast` forward & Jacobian functions.
 
 !!! note "Rician Noise-Corrected Variants"
     Every microstructure model class (`Nexi`, `Smex`, `SmexLegacy`, `NexiDot`, `Sandi`, `Sandix`) has a matching `*RiceMean` counterpart (`NexiRiceMean`, `SmexRiceMean`, `SmexRiceMeanLegacy`, `NexiDotRiceMean`, `SandiRiceMean`, `SandixRiceMean`) sharing the exact same interface with normalized noise standard deviation `sigma` appended as the last parameter.
@@ -51,7 +51,13 @@ Model factory, acquisition parameter container, microstructure model classes, an
         - get_jacobian
         - get_mse_jacobian
 
-## Fast SMEX-2 Core Functions
+## Fast Core Functions (`NEXI fast` & `SMEX fast`)
+
+::: graymatter_swissknife.models.NEXI.functions.nexi_fast.nexi_fast_signal
+
+::: graymatter_swissknife.models.NEXI.functions.nexi_fast.nexi_fast_signal_and_jacobian
+
+::: graymatter_swissknife.models.NEXI.functions.nexi_fast.nexi_fast_batch
 
 ::: graymatter_swissknife.models.NEXI.functions.smex_fast.smex_fast_signal
 

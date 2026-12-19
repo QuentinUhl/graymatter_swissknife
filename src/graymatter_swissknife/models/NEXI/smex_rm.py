@@ -15,7 +15,7 @@ from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian, broad5
 class SmexRiceMean(MicroStructModel):
     """SMEX / Neurite Exchange Imaging accounting for Wide Pulses model for diffusion MRI. Corrected for Rician noise.
 
-    Uses the fast exact SMEX-2 solver by default. Pass `backend='legacy'` (or instantiate
+    Uses the fast exact SMEX solver by default. Pass `backend='legacy'` (or instantiate
     `SmexRiceMeanLegacy`) to reproduce the original pre-v2.0.0 SciPy implementation.
     """
 

@@ -16,7 +16,7 @@ from .functions import scipy_smex_legacy as _legacy
 class Smex(MicroStructModel):
     """SMEX / Neurite Exchange Imaging accounting for Finite Pulses model for diffusion MRI.
 
-    Uses the fast exact SMEX-2 solver (`CF4:2` + Pulse-1 symmetrization + exact Frechet Jacobian)
+    Uses the fast exact SMEX solver (`CF4:2` + Pulse-1 symmetrization + exact Frechet Jacobian)
     by default. Pass `backend='legacy'` (or instantiate `SmexLegacy`) to reproduce the original
     pre-v2.0.0 SciPy implementation (`scipy_smex_legacy.py`).
     """
