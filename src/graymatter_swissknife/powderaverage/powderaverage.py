@@ -33,7 +33,61 @@ def resolve_acq_small_delta(small_delta, out_path):
     return np.asarray(small_delta, dtype=float)
 
 
-def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_delta=None, debug=False):
+def _normalize_bvalues_units(bvalues):
+    """Ensure b-values are in ms/µm², converting from s/mm² with a warning if max(b) > 100."""
+    bvals = np.asarray(bvalues, dtype=float).copy()
+    if bvals.size > 0 and np.nanmax(bvals) > 100.0:
+        warnings.warn(
+            "b-values provided are suspiciously high (max > 100). Expected units are ms/µm² "
+            "(not s/mm²). Dividing b-values by 1000 to convert from s/mm² to ms/µm².",
+            stacklevel=3,
+        )
+        logging.warning("b-values max > 100: converting from s/mm² to ms/µm² (dividing by 1000).")
+        bvals = bvals / 1000.0
+    return bvals
+
+
+def _cluster_nonzero_shells(bvalues, mask, b_tol=0.05):
+    """Group nonzero b-values within `b_tol` (ms/µm²) into shells.
+
+    Returns a list of `(mean_b, selection_mask)` tuples sorted by ascending `mean_b`.
+    """
+    unique_b = np.sort(np.unique(bvalues[mask]))
+    if unique_b.size == 0:
+        return []
+    if b_tol is None or b_tol <= 0.0:
+        return [(float(b), mask & (bvalues == b)) for b in unique_b]
+
+    clusters = []
+    anchor = unique_b[0]
+    current = [anchor]
+    for b in unique_b[1:]:
+        if (b - anchor) <= b_tol:
+            current.append(b)
+        else:
+            clusters.append(current)
+            anchor = b
+            current = [b]
+    clusters.append(current)
+
+    shells = []
+    for cl in clusters:
+        sel = mask & (bvalues >= cl[0]) & (bvalues <= cl[-1])
+        shells.append((float(np.mean(bvalues[sel])), sel))
+    return shells
+
+
+def powder_average(
+    dwi_path,
+    bvals_path,
+    delta_path,
+    mask_path,
+    out_path,
+    small_delta=None,
+    b0_threshold=0.05,
+    b_tol=0.05,
+    debug=False,
+):
     """
     Compute the powder average of the diffusion-weighted images.
 
@@ -57,6 +111,12 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
         Path to the output folder.
     debug : bool, optional
         If True, print debug information. The default is False.
+    b0_threshold : float, optional
+        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
+        Default is `0.05` (50 s/mm²), accommodating minor scanner gradient jitter.
+    b_tol : float, optional
+        Tolerance (in ms/µm²) for grouping slightly jittered nonzero b-values into the
+        same shell. Set to `0.0` for exact equality grouping. Default is `0.05`.
 
     Returns
     -------
@@ -100,7 +160,9 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
         dwi_image = dwi_image_nii.get_fdata()
         aff, hdr = dwi_image_nii.affine, dwi_image_nii.header
         deltavalues = np.loadtxt(delta_path).astype(float)
-        bvalues = np.loadtxt(bvals_path).astype(float)
+        bvalues = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
+        is_b0 = bvalues <= float(b0_threshold)
+        nonzero_mask = ~is_b0
         # Initialize powder average image, b-values and diffusion times
         pa_image = []
         pa_b = []
@@ -110,9 +172,10 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
         if sdeltavalues is None:
             for delta in np.unique(deltavalues):
                 # Find b0s
-                b0_selection = (deltavalues == delta) & (bvalues == 0)
-                nb_of_b0 = np.sum(b0_selection)
-                assert nb_of_b0 != 0
+                b0_selection = (deltavalues == delta) & is_b0
+                nb_of_b0 = int(np.sum(b0_selection))
+                if nb_of_b0 == 0:
+                    raise ValueError(f"No b=0 volume found (b <= {b0_threshold} ms/µm²) for Delta={delta} ms.")
                 # Compute the mean of all b0 images to have one unique b0 image
                 if nb_of_b0 > 1:
                     b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
@@ -124,32 +187,33 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
                 b0_image[b0_image == 0] = np.nan
                 # Put the b0 image, b and delta inside the lists
                 pa_image.append((~np.isnan(b0_image)).astype(float))
-                pa_b.append(0)
+                pa_b.append(0.0)
                 pa_delta.append(delta)
-                # Sort the unique (non-zero) b-values per diffusion time
-                nonzero_b = np.sort(np.unique(bvalues[deltavalues == delta]))[1:]
-                for b in nonzero_b:
-                    selection = (deltavalues == delta) & (bvalues == b)
+                # Group nonzero b-values per diffusion time (with optional tolerance b_tol)
+                timing_sel = (deltavalues == delta) & nonzero_mask
+                for mean_b, selection in _cluster_nonzero_shells(bvalues, timing_sel, b_tol=b_tol):
                     norm_image = np.mean(dwi_image[..., selection], axis=-1)
                     # Compute the normalization inside the mask
                     norm_image = np.divide(norm_image, b0_image)
                     # Add all features to the lists
                     pa_image.append(norm_image)
-                    pa_b.append(b)
+                    pa_b.append(mean_b)
                     pa_delta.append(delta)
         else:
             assert len(sdeltavalues) == len(bvalues), (
                 f"small_delta length ({len(sdeltavalues)}) must match number of DWI volumes ({len(bvalues)})."
             )
-            nonzero_mask = bvalues != 0
             unique_timing = sorted(set(zip(deltavalues[nonzero_mask], sdeltavalues[nonzero_mask], strict=True)))
             for delta, sdelta in unique_timing:
                 # Prefer b0 volumes matching both (Delta, delta); fall back to matching Delta alone
-                b0_selection = (deltavalues == delta) & (sdeltavalues == sdelta) & (bvalues == 0)
+                b0_selection = (deltavalues == delta) & (sdeltavalues == sdelta) & is_b0
                 if np.sum(b0_selection) == 0:
-                    b0_selection = (deltavalues == delta) & (bvalues == 0)
-                nb_of_b0 = np.sum(b0_selection)
-                assert nb_of_b0 != 0, f"No b=0 volume found for Delta={delta} ms, small_delta={sdelta} ms."
+                    b0_selection = (deltavalues == delta) & is_b0
+                nb_of_b0 = int(np.sum(b0_selection))
+                if nb_of_b0 == 0:
+                    raise ValueError(
+                        f"No b=0 volume found (b <= {b0_threshold} ms/µm²) for Delta={delta} ms, small_delta={sdelta} ms."
+                    )
                 if nb_of_b0 > 1:
                     b0_image = np.mean(dwi_image[..., b0_selection], axis=-1)
                 else:
@@ -157,15 +221,14 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
                 b0_image = np.abs(b0_image)
                 b0_image[b0_image == 0] = np.nan
                 pa_image.append((~np.isnan(b0_image)).astype(float))
-                pa_b.append(0)
+                pa_b.append(0.0)
                 pa_delta.append(delta)
                 pa_sdelta.append(sdelta)
                 timing_sel = (deltavalues == delta) & (sdeltavalues == sdelta) & nonzero_mask
-                for b in np.sort(np.unique(bvalues[timing_sel])):
-                    selection = timing_sel & (bvalues == b)
+                for mean_b, selection in _cluster_nonzero_shells(bvalues, timing_sel, b_tol=b_tol):
                     norm_image = np.divide(np.mean(dwi_image[..., selection], axis=-1), b0_image)
                     pa_image.append(norm_image)
-                    pa_b.append(b)
+                    pa_b.append(mean_b)
                     pa_delta.append(delta)
                     pa_sdelta.append(sdelta)
         # Convert the list of powder averaged images into numpy array
@@ -187,17 +250,6 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
         pa_image[~bool_mask, :] = np.nan
         # Get rid of extreme values
         pa_image = np.clip(pa_image, 0, 1)
-
-        # Check and convert b-values from s/mm² to ms/µm² if provided in s/mm²
-        if np.max(pa_b) > 500:
-            # Warn that the b-values were probably not in ms/µm²:
-            warnings.warn(
-                "b-values provided are suspiciously high. Please check that these values were in ms/µm². "
-                "Continuing as if b-values provided were in s/mm²",
-                stacklevel=2,
-            )
-            logging.info("Continuing as if b-values provided were in s/mm²")
-            pa_b = np.divide(pa_b, 1000)
 
         # Save the powder averaged image with all b-values including b0s
         if debug:
@@ -240,7 +292,7 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, small_
     return powder_average_filename, updated_bvals_path, updated_delta_path, updated_mask_path
 
 
-def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
+def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=0.05):
     """
     Normalize the noisemap by the b0 image
 
@@ -254,6 +306,9 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
         Path to the b-values file
     out_path : str
         Path to the output folder
+    b0_threshold : float, optional
+        Volumes with `b <= b0_threshold` (in ms/µm²) are treated as b=0 reference volumes.
+        Default is `0.05`.
 
     Returns
     -------
@@ -265,9 +320,12 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
     if not os.path.isfile(normalized_sigma_filename):
         dwi_nii = nib.load(dwi_path)
         noisemap_nii = nib.load(lowb_noisemap_path)
-        bval = np.loadtxt(bvals_path)
+        bval = _normalize_bvalues_units(np.loadtxt(bvals_path).astype(float))
         aff, hdr = noisemap_nii.affine, noisemap_nii.header
-        b0 = dwi_nii.get_fdata()[..., bval == 0]
+        b0_mask = bval <= float(b0_threshold)
+        if not np.any(b0_mask):
+            raise ValueError(f"No b=0 volume found (b <= {b0_threshold} ms/µm²) in {bvals_path}.")
+        b0 = dwi_nii.get_fdata()[..., b0_mask]
         b0 = np.mean(b0, axis=-1)
         # Load the noisemap
         noisemap = noisemap_nii.get_fdata()

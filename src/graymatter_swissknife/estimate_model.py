@@ -34,6 +34,9 @@ def estimate_model(
     n_cores=-1,
     compute_error=True,
     force_cpu=False,
+    b0_threshold=0.05,
+    b_tol=0.05,
+    seed=None,
     debug=False,
 ):
     """
@@ -91,10 +94,20 @@ def estimate_model(
 
     # Convert into powder average
     powder_average_path, updated_bvals_path, updated_delta_path, updated_mask_path = powder_average(
-        dwi_path, bvals_path, delta_path, mask_path, out_path, small_delta=small_delta, debug=debug
+        dwi_path,
+        bvals_path,
+        delta_path,
+        mask_path,
+        out_path,
+        small_delta=small_delta,
+        b0_threshold=b0_threshold,
+        b_tol=b_tol,
+        debug=debug,
     )
     # NEXI with Rician Mean correction
-    normalized_sigma_filename = normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path)
+    normalized_sigma_filename = normalize_sigma(
+        dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=b0_threshold
+    )
     powder_average_signal_npz_filename = save_data_as_npz(
         powder_average_path,
         updated_bvals_path,
@@ -182,6 +195,7 @@ def estimate_model(
                 parameter_limits,
                 grid_search_nb_points,
                 debug=debug,
+                seed=seed,
             )
             # Print how many problems were found in the initialization
             if debug:
@@ -200,6 +214,7 @@ def estimate_model(
                 )
 
         # Compute the NLS estimations
+        nls_seed = int(np.random.default_rng(seed).integers(0, 2**31 - 1)) if seed is not None else None
         estimations, estimation_init = nls_parallel(
             signal,
             voxel_nb,
@@ -210,6 +225,7 @@ def estimate_model(
             initial_gt=initial_gt,
             n_cores=n_cores,
             optimizer=nls_optimizer,
+            seed=nls_seed,
         )
 
     ##########################################################################
@@ -218,8 +234,14 @@ def estimate_model(
 
     elif optimization_method == 'xgboost':
         # Import the XGBoost functions
-        from .xgboost.define_xgboost_model import define_xgboost_model
-        from .xgboost.apply_xgboost_model import apply_xgboost_model
+        try:
+            from .xgboost.define_xgboost_model import define_xgboost_model
+            from .xgboost.apply_xgboost_model import apply_xgboost_model
+        except ImportError as exc:
+            raise ImportError(
+                'XGBoost optimization requires the optional ML dependencies. '
+                'Install them with: pip install "graymatter_swissknife[ml]"'
+            ) from exc
 
         # No initialization in XGBoost
         estimation_init = None
@@ -251,9 +273,15 @@ def estimate_model(
 
     elif optimization_method == 'xgboost_powered_nls':
         # Import the XGBoost functions
-        from .xgboost.define_xgboost_forward_model import define_xgboost_forward_model
-        from .xgboost.xgboost_powered_nls import xgboost_powered_nls_parallel
-        from .xgboost.xgboost_powered_gridsearch import find_nls_initialization_with_xgboost
+        try:
+            from .xgboost.define_xgboost_forward_model import define_xgboost_forward_model
+            from .xgboost.xgboost_powered_nls import xgboost_powered_nls_parallel
+            from .xgboost.xgboost_powered_gridsearch import find_nls_initialization_with_xgboost
+        except ImportError as exc:
+            raise ImportError(
+                'XGBoost-powered NLS requires the optional ML dependencies. '
+                'Install them with: pip install "graymatter_swissknife[ml]"'
+            ) from exc
 
         # No initialization in XGBoost
         estimation_init = None
@@ -407,14 +435,33 @@ def _build_arg_parser():
         '--compute_error', help='boolean to turn on/off error computation', required=False, type=_str2bool, default=True
     )
     parser.add_argument('--force_cpu', help='debug mode - GPU low memory', required=False, action='store_true')
+    parser.add_argument(
+        '--b0_threshold',
+        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.05)',
+        required=False,
+        type=float,
+        default=0.05,
+    )
+    parser.add_argument(
+        '--b_tol',
+        help='shell grouping tolerance in ms/µm² (default: 0.05; 0 for exact equality)',
+        required=False,
+        type=float,
+        default=0.05,
+    )
+    parser.add_argument(
+        '--seed',
+        help='random seed for reproducible grid jitter and NLS restarts',
+        required=False,
+        type=int,
+        default=None,
+    )
     parser.add_argument('--debug', help='debug mode', required=False, action='store_true')
     return parser
 
 
-if __name__ == '__main__':
-    args = _build_arg_parser().parse_args()
-
-    # estimate_nexi(**vars(parser.parse_args()))
+def main(argv=None):
+    args = _build_arg_parser().parse_args(argv)
     estimate_model(
         model_name=args.model_name,
         dwi_path=args.dwi_path,
@@ -434,5 +481,12 @@ if __name__ == '__main__':
         n_cores=args.n_cores,
         compute_error=args.compute_error,
         force_cpu=args.force_cpu,
+        b0_threshold=args.b0_threshold,
+        b_tol=args.b_tol,
+        seed=args.seed,
         debug=args.debug,
     )
+
+
+if __name__ == '__main__':
+    main()

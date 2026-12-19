@@ -31,6 +31,9 @@ def estimate_model_preinitialized(
     save_nls_initialization=False,
     nls_optimizer='l-bfgs-b',
     n_cores=-1,
+    b0_threshold=0.05,
+    b_tol=0.05,
+    seed=None,
     debug=False,
 ):
     """
@@ -127,10 +130,20 @@ def estimate_model_preinitialized(
 
     # Convert into powder average
     powder_average_path, updated_bvals_path, updated_delta_path, updated_mask_path = powder_average(
-        dwi_path, bvals_path, delta_path, mask_path, out_path, small_delta=small_delta, debug=debug
+        dwi_path,
+        bvals_path,
+        delta_path,
+        mask_path,
+        out_path,
+        small_delta=small_delta,
+        b0_threshold=b0_threshold,
+        b_tol=b_tol,
+        debug=debug,
     )
     # NEXI with Rician Mean correction
-    normalized_sigma_filename = normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path)
+    normalized_sigma_filename = normalize_sigma(
+        dwi_path, lowb_noisemap_path, bvals_path, out_path, b0_threshold=b0_threshold
+    )
     powder_average_signal_npz_filename = save_data_as_npz(
         powder_average_path,
         updated_bvals_path,
@@ -249,8 +262,10 @@ def estimate_model_preinitialized(
                     parameter_limits[parameter_index][0],
                     parameter_limits[parameter_index][1],
                 )
+            rng = np.random.default_rng(seed) if seed is not None else None
+            uniform = rng.uniform if rng is not None else np.random.uniform
             for parameter_index in moving_param_indices:
-                initial_gt[:, parameter_index] = np.random.uniform(
+                initial_gt[:, parameter_index] = uniform(
                     parameter_limits[parameter_index][0], parameter_limits[parameter_index][1], voxel_nb
                 )
 
@@ -299,6 +314,7 @@ def estimate_model_preinitialized(
             )
 
     # Compute the NLS estimations
+    nls_seed = int(np.random.default_rng(seed).integers(0, 2**31 - 1)) if seed is not None else None
     estimations, estimation_init = nls_parallel(
         signal,
         voxel_nb,
@@ -309,6 +325,7 @@ def estimate_model_preinitialized(
         initial_gt=initial_gt,
         n_cores=n_cores,
         optimizer=nls_optimizer,
+        seed=nls_seed,
     )
 
     # Save the model parameters
@@ -385,13 +402,33 @@ def _build_arg_parser():
     parser.add_argument(
         '--n_cores', help='number of cores to use for the parallelization', required=False, type=int, default=-1
     )
+    parser.add_argument(
+        '--b0_threshold',
+        help='maximum b-value (ms/µm²) treated as b=0 (default: 0.05)',
+        required=False,
+        type=float,
+        default=0.05,
+    )
+    parser.add_argument(
+        '--b_tol',
+        help='shell grouping tolerance in ms/µm² (default: 0.05; 0 for exact equality)',
+        required=False,
+        type=float,
+        default=0.05,
+    )
+    parser.add_argument(
+        '--seed',
+        help='random seed for reproducible initialization and NLS restarts',
+        required=False,
+        type=int,
+        default=None,
+    )
     parser.add_argument('--debug', help='debug mode', required=False, action='store_true')
     return parser
 
 
-if __name__ == '__main__':
-    args = _build_arg_parser().parse_args()
-
+def main(argv=None):
+    args = _build_arg_parser().parse_args(argv)
     estimate_model_preinitialized(
         model_name=args.model_name,
         dwi_path=args.dwi_path,
@@ -406,5 +443,12 @@ if __name__ == '__main__':
         save_nls_initialization=args.save_nls_initialization,
         nls_optimizer=args.nls_optimizer,
         n_cores=args.n_cores,
+        b0_threshold=args.b0_threshold,
+        b_tol=args.b_tol,
+        seed=args.seed,
         debug=args.debug,
     )
+
+
+if __name__ == '__main__':
+    main()
