@@ -704,7 +704,43 @@ if HAS_NUMBA:
 def smex_fast_signal(
     tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R2e=0.0, n_gl=20, n_steps=0, use_numba=None
 ):
-    """Exact accelerated SMEX-2 signal (Numba JIT if available, pure-NumPy fallback otherwise)."""
+    """Compute the exact accelerated SMEX-2 powder-averaged PGSE signal.
+
+    Uses detailed-balance Pulse-1 symmetrization and 4th-order Commutator-Free Magnus
+    (`CF4:2`) integration (Numba JIT when available, pure-NumPy fallback otherwise).
+
+    Parameters
+    ----------
+    tex : float
+        Inter-compartment exchange time in ms.
+    Di : float
+        Intra-neurite diffusivity in µm²/ms.
+    De : float
+        Extra-cellular diffusivity in µm²/ms.
+    fi : float
+        Intra-neurite signal fraction in [0, 1].
+    b : float or ndarray
+        Diffusion b-values in ms/µm².
+    Delta : float or ndarray
+        Diffusion pulse separation Δ in ms.
+    small_delta : float or ndarray
+        Gradient pulse duration δ in ms.
+    TE : float or ndarray, optional
+        Echo time in ms (only used when `R2i != 0` or `R2e != 0`).
+    R2i, R2e : float, optional
+        Intra- and extra-neurite transverse relaxation rates in 1/ms. Default is 0.0.
+    n_gl : int, optional
+        Number of Gauss-Legendre angular quadrature nodes on [0, 1]. Default is 20.
+    n_steps : int, optional
+        Number of `CF4:2` time steps per pulse (`0` selects adaptive step count automatically).
+    use_numba : bool or None, optional
+        Force Numba (`True`), force pure NumPy (`False`), or auto-detect (`None`).
+
+    Returns
+    -------
+    signal : float or ndarray
+        Powder-averaged PGSE signal matching the broadcasted shape of `(b, Delta, small_delta)`.
+    """
     is_scalar = np.isscalar(b) and np.isscalar(Delta) and np.isscalar(small_delta)
     bs, Dls, dls = np.broadcast_arrays(
         np.atleast_1d(np.asarray(b, dtype=np.float64)),
@@ -762,7 +798,38 @@ def smex_fast_signal(
 
 
 def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=20, n_steps=0, use_numba=None):
-    """Exact accelerated SMEX-2 signal and analytical Frechet Jacobian w.r.t. [tex, Di, De, fi]."""
+    """Compute the exact accelerated SMEX-2 signal and analytical Fréchet Jacobian.
+
+    Parameters
+    ----------
+    tex : float
+        Inter-compartment exchange time in ms.
+    Di : float
+        Intra-neurite diffusivity in µm²/ms.
+    De : float
+        Extra-cellular diffusivity in µm²/ms.
+    fi : float
+        Intra-neurite signal fraction in [0, 1].
+    b : float or ndarray
+        Diffusion b-values in ms/µm².
+    Delta : float or ndarray
+        Diffusion pulse separation Δ in ms.
+    small_delta : float or ndarray
+        Gradient pulse duration δ in ms.
+    n_gl : int, optional
+        Number of Gauss-Legendre angular quadrature nodes on [0, 1]. Default is 20.
+    n_steps : int, optional
+        Number of `CF4:2` time steps per pulse (`0` selects adaptive step count automatically).
+    use_numba : bool or None, optional
+        Force Numba (`True`), force pure NumPy (`False`), or auto-detect (`None`).
+
+    Returns
+    -------
+    signal : float or ndarray
+        Powder-averaged PGSE signal.
+    jacobian : ndarray
+        Partial derivatives w.r.t. `[tex, Di, De, fi]` with trailing axis of length 4.
+    """
     is_scalar = np.isscalar(b) and np.isscalar(Delta) and np.isscalar(small_delta)
     bs, Dls, dls = np.broadcast_arrays(
         np.atleast_1d(np.asarray(b, dtype=np.float64)),
@@ -810,7 +877,32 @@ def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=2
 
 
 def smex_fast_batch(params, b, Delta, small_delta, TE=None, n_gl=20, n_steps=0, use_numba=None):
-    """Batched SMEX-2 evaluation for `params` of shape (P, 4) = [tex, Di, De, fi] -> (P,) + b.shape."""
+    """Batched SMEX-2 forward evaluation for dictionary / grid-search initialization.
+
+    Parameters
+    ----------
+    params : ndarray, shape (P, 4)
+        Parameter combinations ordered as `[tex, Di, De, fi]`.
+    b : float or ndarray
+        Diffusion b-values in ms/µm².
+    Delta : float or ndarray
+        Diffusion pulse separation Δ in ms.
+    small_delta : float or ndarray
+        Gradient pulse duration δ in ms.
+    TE : float or ndarray, optional
+        Echo time in ms.
+    n_gl : int, optional
+        Number of Gauss-Legendre angular quadrature nodes on [0, 1]. Default is 20.
+    n_steps : int, optional
+        Number of `CF4:2` time steps per pulse (`0` selects adaptive step count automatically).
+    use_numba : bool or None, optional
+        Force Numba (`True`), force pure NumPy (`False`), or auto-detect (`None`).
+
+    Returns
+    -------
+    signals : ndarray, shape (P, *b.shape)
+        Predicted powder-averaged signals for all `P` parameter combinations.
+    """
     params = np.ascontiguousarray(params, dtype=np.float64)
     bs, Dls, dls = np.broadcast_arrays(
         np.atleast_1d(np.asarray(b, dtype=np.float64)),

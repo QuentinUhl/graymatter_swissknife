@@ -39,7 +39,9 @@ nav:
   - Guides:
       - Data Preparation & Outputs: guides/data_preparation.md
       - Fitting & Optimizers: guides/fitting.md
-  - API Reference: api.md
+  - API Reference:
+      - Pipelines & NLS: api/pipelines.md
+      - Models & Core Solvers: api/models.md
   - Changelog & Migration: changelog.md
 
 plugins:
@@ -50,10 +52,18 @@ plugins:
           paths: [src]
           options:
             docstring_style: numpy
-            show_source: true
+            docstring_section_style: list
+            separate_signature: true
+            line_length: 80
             show_root_heading: true
+            show_root_full_path: false
+            show_object_full_path: false
             show_symbol_type_heading: true
-            heading_level: 2
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            show_source: false
+            show_bases: false
+            heading_level: 3
             members_order: source
 
 markdown_extensions:

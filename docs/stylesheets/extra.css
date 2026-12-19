@@ -58,3 +58,18 @@
   font-size: 0.85rem;
   color: #4b5e8a;
 }
+
+/* Clean API reference styling (mkdocstrings) */
+div.doc-contents:not(.first) {
+  padding-left: 1.25rem;
+  border-left: 2px solid rgba(99, 117, 161, 0.28);
+}
+
+.doc-object {
+  margin-bottom: 2rem;
+}
+
+.doc-signature {
+  border-left: 3px solid var(--md-primary-fg-color);
+  border-radius: 0.35rem;
+}

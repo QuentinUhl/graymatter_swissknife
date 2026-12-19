@@ -240,20 +240,38 @@ def nls_parallel(
     n_cores=-1,
     optimizer='l-bfgs-b',
 ):
-    """
-    Parallelized version of the non-linear least squares algorithm.
+    """Parallelized Non-Linear Least Squares parameter estimation across voxels.
 
-    :param signal: signal for all b-values (shells) and diffusion times (Deltas)
-    :param N: number of ground truth to estimate
-    :param microstruct_model: microstructure model to use
-    :param acq_param: acquisition parameters
-    :param nls_param_lim: bounds for the estimation in the non-linear least squares algorithm
-    :param max_nls_verif: maximum number of times the non-linear least squares algorithm is run for each ground truth
-    :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
-    :param n_cores: number of cores to use for the parallelization. If -1, all available cores are used.
-    :param optimizer: optimization backend: 'l-bfgs-b' (default), 'trf', or 'lm'.
-    :return: x_sol: estimated ground truth
-    :return: x_0: initial ground truth
+    Parameters
+    ----------
+    signal : ndarray, shape (N, n_acq)
+        Powder-averaged DWI signals for each voxel across all `(b, Delta)` shells.
+    N : int
+        Number of voxels to estimate.
+    microstruct_model : MicroStructModel
+        Instantiated microstructure model providing `get_signal` and `get_jacobian` / `get_mse_jacobian`.
+    acq_param : AcquisitionParameters
+        Acquisition protocol (`b`, `delta`, `small_delta`).
+    nls_param_lim : array_like, shape (n_params, 2)
+        Lower and upper parameter bounds for optimization.
+    max_nls_verif : int, optional
+        Maximum number of optimization attempts per voxel when a parameter hits a bound.
+        Always retains the lowest-MSE solution across attempts. Default is 5.
+    initial_gt : ndarray or None, optional
+        Initial parameter guesses of shape `(N, n_params)`. If `None`, random initializations
+        within `nls_param_lim` are drawn.
+    n_cores : int, optional
+        Number of CPU cores for `joblib.Parallel` (`-1` uses all available cores). Default is -1.
+    optimizer : {'l-bfgs-b', 'trf', 'lm'}, optional
+        Optimization backend: `'l-bfgs-b'` (default), `'trf'` (Trust-Region Reflective),
+        or `'lm'` (projected Levenberg-Marquardt).
+
+    Returns
+    -------
+    x_sol : ndarray, shape (N, n_params)
+        Estimated microstructure parameters for each voxel.
+    x_0 : ndarray, shape (N, n_params)
+        Initial parameter vectors corresponding to the best solution.
     """
     opt = _normalize_optimizer(optimizer)
     x_0 = np.empty([N, microstruct_model.n_params])

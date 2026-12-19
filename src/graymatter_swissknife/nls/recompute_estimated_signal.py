@@ -14,17 +14,31 @@ from joblib import Parallel, delayed
 def recompute_estimated_signal(
     estimations, microstruct_model, acq_param, powder_average_path, updated_mask_path, out_path, n_cores
 ):
-    """
-    Recompute the estimated signal using the estimations and the microstructural model.
+    """Recompute the predicted powder-averaged signal and voxelwise MSE from fitted parameters.
 
-    :param estimations: Estimated parameters from the NLS, shape (N_masked, n_params).
-    :param microstruct_model: Microstructural model to use for signal computation.
-    :param acq_param: AcquisitionParameters instance.
-    :param powder_average_path: Path to the powder average DWI.
-    :param updated_mask_path: Path to the updated mask.
-    :param out_path: Output path for the estimated signal.
-    :param n_cores: Number of cores for joblib parallelization.
-    :return: Estimated signal as a numpy array.
+    Saves `<model>_estimated_signal.nii.gz` and `<model>_mse.nii.gz` in `out_path`.
+
+    Parameters
+    ----------
+    estimations : ndarray, shape (N_masked, n_params)
+        Estimated parameters from NLS or XGBoost (including `sigma` for Rician models).
+    microstruct_model : MicroStructModel
+        Microstructure model used to evaluate the forward signal.
+    acq_param : AcquisitionParameters
+        Acquisition parameters (`b`, `delta`, `small_delta`).
+    powder_average_path : str
+        Path to `powderaverage_dwi.nii.gz`.
+    updated_mask_path : str or None
+        Path to `updated_mask.nii.gz`.
+    out_path : str
+        Output directory where predicted signal and MSE NIfTI files are written.
+    n_cores : int
+        Number of CPU cores for `joblib` parallelization (`-1` uses all cores).
+
+    Returns
+    -------
+    estimated_signal : ndarray
+        4D array of recomputed powder-averaged signals (`NaN` outside the mask).
     """
 
     # Load the powder average DWI
