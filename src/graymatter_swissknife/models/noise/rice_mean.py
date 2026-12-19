@@ -1,3 +1,24 @@
+"""Analytical expectation and Jacobian of the Rice distribution for forward-model Rician noise correction.
+
+Notes on powder averaging and order of operations
+-------------------------------------------------
+In the `*RiceMean` models, `rice_mean(nu, sigma)` is intentionally applied *after* the spherical /
+powder average (`nu = bar_S`), using the **single-volume** normalized noise standard deviation
+`sigma` (not `sigma / sqrt(N_dir)`):
+
+- Averaging `N_dir` independent Rician measurements reduces the *variance* by `N_dir`, while the
+  expected value remains `mean_k(rice_mean(S_true(g_k), sigma))` with the original single-volume `sigma`.
+- For quasi-isotropic gray matter voxels (low FA), `S_true(g_k) ~= bar_S` across gradient directions,
+  so `mean_k(rice_mean(S_true(g_k), sigma)) ~= rice_mean(bar_S, sigma)`.
+- Do NOT move `rice_mean` inside the neurite orientation integral `integral_0^1 M(x) dx`: that integral
+  represents intra-voxel orientation averaging occurring physically *before* noise is added; placing
+  `rice_mean` inside it would erroneously model a perfectly coherent fiber bundle (FA = 1) and
+  overestimate the Rician floor in gray matter.
+- In strongly anisotropic voxels (high FA, e.g. white matter), Jensen's inequality implies
+  `rice_mean(bar_S, sigma) < mean_k(rice_mean(S_true(g_k), sigma))`. For anisotropic tissue or
+  real-valued (phase-corrected) DWI data, use phase-corrected data with `estimate_model_noiseless`.
+"""
+
 import numpy as np
 from scipy.special import hyp1f1
 

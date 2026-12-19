@@ -25,6 +25,11 @@
 !!! warning "Low-$b$ Noise Map for Rician Correction"
     Always compute `lowb_noisemap_path` on the **low-$b$ subset** ($b < 2\,\text{ms}/\mu\text{m}^2$) where the signal is well above the noise floor. Including very high $b$-values in MP-PCA underestimates $\sigma$ due to Rician bias, which degrades Rician mean correction.
 
+!!! note "Magnitude vs. Real-Valued DWI (Avoid Double Correction)"
+    - For standard **magnitude DWI**, do **not** apply a Rician debiasing step prior to `estimate_model` — Rician bias is modeled directly in the `*RiceMean` forward models.
+    - For **real-valued / phase-corrected DWI** (zero-mean Gaussian noise) or already debiased data, use `estimate_model_noiseless` instead.
+    - See [Rician Noise-Floor Correction](../models.md#rician-noise-floor-correction) for details on the powder-averaging order of operations and validity in anisotropic voxels.
+
 ## Powder Averaging Only
 
 If you want to inspect the powder-averaged shells and normalized noise map before fitting:
@@ -63,3 +68,10 @@ For a model with internal name `<model>` (e.g. `smex_rice_mean`, `nexi_rice_mean
 
 !!! note "Caching Behavior"
     If `powderaverage_dwi.nii.gz` or `normalized_sigma.nii.gz` already exists in `out_path`, `graymatter_swissknife` reuses it automatically. Delete existing files or use a fresh `out_path` when changing inputs or masks.
+
+## Associated Public Datasets
+
+If you are looking for real multi-shell, multi-diffusion-time human dMRI data to test or benchmark `graymatter_swissknife`, the following **pre-fit** datasets were collected and analyzed with this toolbox:
+
+- **[OpenNeuro `ds008771`](https://openneuro.org/datasets/ds008771)** — Connectome 2.0 human gray matter NEXI dataset ([Uhl et al., *Imaging Neuroscience*, 2026](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.1380/138917/Reduced-NEXI-protocol-for-the-quantification-of)).
+- **[Zenodo `22286444`](https://zenodo.org/records/22286444)** — Clinical 3T human NEXI and myelin water fraction (MWF) dataset ([Uhl et al., *Imaging Neuroscience*, 2025](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.32/130941/Human-gray-matter-microstructure-mapped-using)).

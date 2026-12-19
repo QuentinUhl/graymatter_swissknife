@@ -9,6 +9,12 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
     """
     Compute the powder average of the diffusion-weighted images.
 
+    Note: Magnitude volumes are averaged without prior Rician debiasing because
+    Rician noise floor correction is handled in the forward model (`*RiceMean`)
+    under the quasi-isotropic gray matter assumption. Do not pre-debias the
+    input DWI if using `estimate_model` (use `estimate_model_noiseless` for
+    real-valued / phase-corrected or already debiased data).
+
     Parameters
     ----------
     dwi_path : str
