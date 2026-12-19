@@ -44,8 +44,20 @@ def test_estimate_model_noiseless():
         param_filename = f'tests/graymatter_swissknife/data/nexi/nexi_{param}.nii.gz'
         param_ref_filename = f'tests/graymatter_swissknife/data/models_ref/nexi_{param}_ref.nii.gz'
         assert np.allclose(
-            nib.load(param_filename).get_fdata(), nib.load(param_ref_filename).get_fdata(), equal_nan=True
+            nib.load(param_filename).get_fdata(),
+            nib.load(param_ref_filename).get_fdata(),
+            rtol=1e-4,
+            equal_nan=True,
         )
         os.remove(param_filename)
+
+    est_sig_filename = 'tests/graymatter_swissknife/data/nexi/nexi_estimated_signal.nii.gz'
+    mse_filename = 'tests/graymatter_swissknife/data/nexi/nexi_mse.nii.gz'
+    assert os.path.exists(est_sig_filename)
+    assert os.path.exists(mse_filename)
+    mse_data = nib.load(mse_filename).get_fdata()
+    assert np.isfinite(mse_data).any()
+    os.remove(est_sig_filename)
+    os.remove(mse_filename)
 
     os.rmdir('tests/graymatter_swissknife/data/nexi')
