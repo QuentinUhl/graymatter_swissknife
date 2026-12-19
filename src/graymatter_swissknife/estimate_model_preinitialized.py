@@ -70,9 +70,10 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
     # Assert that the preinit_params contains at least one parameter
     microstruct_model = find_model(model_name + 'RiceMean')
     parameter_names = microstruct_model.param_names
-    parameter_names_lower = parameter_names.lower()
+    parameter_names_lower = [name.lower() for name in parameter_names]
+    non_sigma_param_names = [name for name in parameter_names_lower if name != 'sigma']
     pre_initialization_warning = "The preinit_params must contain at least one parameter. The possible parameters are: " 
-    pre_initialization_warning += ', '.join(parameter_names_lower) 
+    pre_initialization_warning += ', '.join(non_sigma_param_names) 
     pre_initialization_warning += ". The parameter names are case insensitive. The parameter names must be provided in the preinit_params dictionary in this format: {'parameter_name': 'path_to_file'}."
     
     # Assert that the preinit_params is not None
@@ -85,14 +86,15 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
     for preinit_param_name in preinit_params.keys():
         if preinit_param_name == 'sigma':
             logging.warning("The parameter name 'sigma' is reserved for the noise standard deviation. Please provide the noise standard deviation only in the 'lowb_noisemap_path' argument.")
-        assert preinit_param_name in parameter_names_lower, f"The parameter name '{preinit_param_name}' is not a parameter of the {model_name} model. The possible parameters are: {', '.join(parameter_names_lower)}."
+        assert preinit_param_name in parameter_names_lower, f"The parameter name '{preinit_param_name}' is not a parameter of the {model_name} model. The possible parameters are: {', '.join(non_sigma_param_names)}."
     # Warn that the preinitialization might be very slow if only a few parameters are provided.
     logging.info("Pre-initialization parameters are provided. Warning: The pre-initialization will be very slow if only a few parameters are provided.")
-    if len(preinit_params.keys()) == len(parameter_names):
+    provided_non_sigma = [name for name in non_sigma_param_names if name in preinit_params]
+    if len(provided_non_sigma) == len(non_sigma_param_names):
         logging.info("All parameters are provided for the pre-initialization. The pre-initialization will be faster.")
     else:
         # List the parameters that are not provided
-        missing_parameters = [parameter_name for parameter_name in parameter_names_lower if parameter_name not in preinit_params.keys()]
+        missing_parameters = [name for name in non_sigma_param_names if name not in preinit_params]
         logging.info(f"The following parameters are not provided for the pre-initialization: {', '.join(missing_parameters)}. There is a risk that the pre-initialization will be very slow.")
     ########################################################
 
@@ -139,11 +141,11 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
         if microstruct_model.has_noise_correction and len(adjust_parameter_limits) == microstruct_model.n_params - 1:
             adjust_parameter_limits = list(adjust_parameter_limits) + [microstruct_model.classic_limits[-1]]
         
-        # Replace the NLS parameter limits for the fixed parameters
-        for i, (adjust_parameter_limits) in enumerate(adjust_parameter_limits):
-            if adjust_parameter_limits is not None:
-                assert len(adjust_parameter_limits) == 2, "The adjusted parameter limits must be a tuple of two values."
-                parameter_limits[i] = [adjust_parameter_limits[0], adjust_parameter_limits[1]]
+        # Replace the NLS parameter limits for the adjusted parameters
+        for i, adj_lim in enumerate(adjust_parameter_limits):
+            if adj_lim is not None:
+                assert len(adj_lim) == 2, "The adjusted parameter limits must be a tuple of two values."
+                parameter_limits[i] = [adj_lim[0], adj_lim[1]]
     
     # Replace the NLS parameter limits for the fixed parameters if provided
     if fixed_parameters is not None:
@@ -167,21 +169,21 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
 
     ########################################################
     # 
-    # Get the indices of the preinit_params
-    preinit_param_indices = np.array([parameter_names_lower.index(preinit_param_name) for preinit_param_name in preinit_params.keys()])
-    # Sort the preinit_param_indices
+    # Get the indices of the preinit_params (excluding sigma, which is always taken from normalized_sigma)
+    preinit_param_indices = np.array([parameter_names_lower.index(name) for name in preinit_params.keys() if name != 'sigma'], dtype=int)
     preinit_param_indices = np.sort(preinit_param_indices)
-    # The remaining parameters are the moving parameters for the grid search
-    moving_param_indices = np.array([i for i in range(len(parameter_names_lower)) if i not in preinit_param_indices])
+    sigma_index = parameter_names_lower.index('sigma') if 'sigma' in parameter_names_lower else -1
+    moving_param_indices = np.array([i for i in range(len(parameter_names_lower)) if i not in preinit_param_indices and i != sigma_index], dtype=int)
 
     ########################################################
     
     initial_gt = None
+    pa_data = nib.load(powder_average_path).get_fdata()
+    valid_pa = ~np.any(np.isnan(pa_data), axis=-1) if pa_data.ndim == 4 else ~np.isnan(pa_data)
+    mask = (nib.load(updated_mask_path).get_fdata() > 0).astype(bool) & valid_pa
 
-    if len(preinit_params.keys()) == len(parameter_names):
+    if len(provided_non_sigma) == len(non_sigma_param_names):
         logging.info("Starting full preinitialization.")
-        # Import the mask
-        mask = nib.load(updated_mask_path).get_fdata().astype(bool)
         # Initialize the ground truth with the preinitialization
         initial_gt = np.zeros((voxel_nb, len(parameter_names)))
         for key, preinit_param_filename in preinit_params.items():
@@ -196,8 +198,6 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
     else:
         logging.warning("Starting partial preinitialization.")
         if not initial_grid_search:
-            # Import the mask
-            mask = nib.load(updated_mask_path).get_fdata().astype(bool)
             # Initialize the ground truth with the preinitialization
             initial_gt = np.zeros((voxel_nb, len(parameter_names)))
             for key, preinit_param_filename in preinit_params.items():
@@ -206,10 +206,7 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
                     continue  # Skip the noise parameter, it will be handled later
                 initial_gt[:, parameter_index] = np.clip(nib.load(preinit_param_filename).get_fdata()[mask], parameter_limits[parameter_index][0], parameter_limits[parameter_index][1])
             for parameter_index in moving_param_indices:
-                # If the parameter is not in the preinit_params, initialize it randomly
-                if parameter_index in moving_param_indices:
-                    initial_gt[:, parameter_index] = np.random.uniform(parameter_limits[parameter_index][0], parameter_limits[parameter_index][1], voxel_nb)
-                    # Implement the constraint of the diffusivities if needed: Not implemented yet
+                initial_gt[:, parameter_index] = np.random.uniform(parameter_limits[parameter_index][0], parameter_limits[parameter_index][1], voxel_nb)
 
             # Noise case
             if 'sigma' in parameter_names_lower:
@@ -273,12 +270,23 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
     save_estimations_as_nifti(estimations, microstruct_model, powder_average_path, updated_mask_path, out_path, optimization_method)
 
 
-if __name__ == '__main__':
-    # Parse arguments
+def _str2bool(value):
+    if isinstance(value, bool):
+        return value
+    val = str(value).strip().lower()
+    if val in ('yes', 'true', 't', 'y', '1'):
+        return True
+    if val in ('no', 'false', 'f', 'n', '0'):
+        return False
+    raise argparse.ArgumentTypeError(f"Boolean value expected, got '{value}'.")
+
+
+def _build_arg_parser():
     parser = argparse.ArgumentParser(
         description='Estimate the NEXI model parameters for a given set of preprocessed '
         'signals, providing the b-values and diffusion time.'
     )
+    parser.add_argument('model_name', help='microstructure model name between Nexi, Smex, SmexLegacy, Sandi, and Sandix. NexiDot is also possible.')
     parser.add_argument('dwi_path', help='path to the preprocessed signals')
     # For conversion from b-values in s/µm² to b-values in ms/µm², divide by 1000
     parser.add_argument('bvals_path', help='path to the b-values (in ms/µm²) txt file')
@@ -291,14 +299,18 @@ if __name__ == '__main__':
     parser.add_argument('--mask_path', help='path to the mask', required=False, default=None)
     parser.add_argument('--fixed_parameters', help='tuple of fixed parameters', required=False, default=None)
     parser.add_argument('--adjust_parameter_limits', help='tuple of adjusted parameter limits', required=False, default=None)
-    parser.add_argument('--save_nls_initialization', help='boolean to save the Non-Linear Least Square initialization', required=False, default=False)
+    parser.add_argument('--save_nls_initialization', help='boolean to save the Non-Linear Least Square initialization', required=False, type=_str2bool, default=False)
+    parser.add_argument('--nls_optimizer', help="NLS optimizer backend ('l-bfgs-b', 'trf', or 'lm')", required=False, default='l-bfgs-b')
     parser.add_argument('--n_cores', help='number of cores to use for the parallelization', required=False, type=int, default=-1)
     parser.add_argument('--debug', help='debug mode', required=False, action='store_true')
-    args = parser.parse_args()
+    return parser
 
-    # estimate_nexi(**vars(parser.parse_args()))
+
+if __name__ == '__main__':
+    args = _build_arg_parser().parse_args()
+
     estimate_model_preinitialized(model_name=args.model_name, dwi_path=args.dwi_path, bvals_path=args.bvals_path, delta_path=args.delta_path, 
                    small_delta=args.small_delta, lowb_noisemap_path=args.lowb_noisemap_path, out_path=args.out_path, 
                    mask_path=args.mask_path, fixed_parameters=args.fixed_parameters, adjust_parameter_limits=args.adjust_parameter_limits, 
-                   save_nls_initialization=args.save_nls_initialization,
+                   save_nls_initialization=args.save_nls_initialization, nls_optimizer=args.nls_optimizer,
                    n_cores=args.n_cores, debug=args.debug)

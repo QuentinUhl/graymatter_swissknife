@@ -99,11 +99,11 @@ def estimate_model_noiseless(model_name, dwi_path, bvals_path, delta_path, small
         # Assert that the number of parameters in the model and the number of fixed parameters are the same
         assert (len(adjust_parameter_limits) == microstruct_model.n_params - 1) or (len(adjust_parameter_limits) == microstruct_model.n_params), "The number of parameters in the model and the length of adjust_parameter_limits are different. Set the unchanged parameter limits in the adjust_parameter_limits tuple to None."
 
-        # Replace the NLS parameter limits for the fixed parameters
-        for i, (adjust_parameter_limits) in enumerate(adjust_parameter_limits):
-            if adjust_parameter_limits is not None:
-                assert len(adjust_parameter_limits) == 2, "The adjusted parameter limits must be a tuple of two values."
-                parameter_limits[i] = [adjust_parameter_limits[0], adjust_parameter_limits[1]]
+        # Replace the NLS parameter limits for the adjusted parameters
+        for i, adj_lim in enumerate(adjust_parameter_limits):
+            if adj_lim is not None:
+                assert len(adj_lim) == 2, "The adjusted parameter limits must be a tuple of two values."
+                parameter_limits[i] = [adj_lim[0], adj_lim[1]]
     
     # Replace the NLS parameter limits for the fixed parameters if provided
     if fixed_parameters is not None:
@@ -263,8 +263,18 @@ def estimate_model_noiseless(model_name, dwi_path, bvals_path, delta_path, small
         )
 
 
-if __name__ == '__main__':
-    # Parse arguments
+def _str2bool(value):
+    if isinstance(value, bool):
+        return value
+    val = str(value).strip().lower()
+    if val in ('yes', 'true', 't', 'y', '1'):
+        return True
+    if val in ('no', 'false', 'f', 'n', '0'):
+        return False
+    raise argparse.ArgumentTypeError(f"Boolean value expected, got '{value}'.")
+
+
+def _build_arg_parser():
     parser = argparse.ArgumentParser(
         description='Estimate the NEXI model parameters for a given set of preprocessed '
         'signals, providing the b-values and diffusion time.'
@@ -281,16 +291,20 @@ if __name__ == '__main__':
     parser.add_argument('--mask_path', help='path to the mask', required=False, default=None)
     parser.add_argument('--fixed_parameters', help='tuple of fixed parameters', required=False, default=None)
     parser.add_argument('--adjust_parameter_limits', help='tuple of adjusted parameter limits', required=False, default=None)
-    parser.add_argument('--save_nls_initialization', help='boolean to save the Non-Linear Least Square initialization', required=False, default=False)
+    parser.add_argument('--save_nls_initialization', help='boolean to save the Non-Linear Least Square initialization', required=False, type=_str2bool, default=False)
     parser.add_argument('--optimization_method', help='optimization method to use', required=False, default='NLS')
     parser.add_argument('--nls_optimizer', help="NLS optimizer backend ('l-bfgs-b', 'trf', or 'lm')", required=False, default='l-bfgs-b')
     parser.add_argument('--xgboost_model_path', help='path to the XGBoost model file', required=False, default=None)
     parser.add_argument('--retrain_xgboost', help='retrain the XGBoost model', required=False, action='store_true')
     parser.add_argument('--n_cores', help='number of cores to use for the parallelization', required=False, type=int, default=-1)
-    parser.add_argument('--compute_error', help='boolean to turn on/off error computation', required=False, default=True)
+    parser.add_argument('--compute_error', help='boolean to turn on/off error computation', required=False, type=_str2bool, default=True)
     parser.add_argument('--force_cpu', help='debug mode - GPU low memory', required=False, action='store_true')
     parser.add_argument('--debug', help='debug mode', required=False, action='store_true')
-    args = parser.parse_args()
+    return parser
+
+
+if __name__ == '__main__':
+    args = _build_arg_parser().parse_args()
 
     # estimate_nexi(**vars(parser.parse_args()))
     estimate_model_noiseless(model_name=args.model_name, dwi_path=args.dwi_path, bvals_path=args.bvals_path, delta_path=args.delta_path, 

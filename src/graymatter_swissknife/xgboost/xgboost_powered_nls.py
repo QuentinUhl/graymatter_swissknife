@@ -11,33 +11,37 @@ from ..models.noise.rice_mean import rice_mean
 ####################################################################
 
 
-def xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None):
+def xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, sigma=None):
     """
     Non-linear least squares algorithm for a single ground truth.
     :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
     :param microstruct_model: microstructure model
     :param nls_param_lim: bounds for the estimation in the non-linear least squares algorithm
     :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
+    :param sigma: noise standard deviation (used when initial_gt is None and microstruct_model.has_noise_correction is True).
     :return: x_sol: estimated ground truth
     :return: x_0: initial ground truth
+    :return: mse: final objective value
     """
-    # Initial solution
-    assert initial_gt is not None, "Initial ground truth must be provided for XGBoost-powered NLS."
-
     # Function to optimize using the XGBoost model
     if not microstruct_model.has_noise_correction:
-        x_0 = initial_gt
+        if initial_gt is None:
+            x_0 = np.array([np.random.uniform(lim[0], lim[1]) for lim in nls_param_lim], dtype=float)
+        else:
+            x_0 = np.asarray(initial_gt, dtype=float)
         optim_fun = lambda x: np.sum(np.square(xgboost_model.predict(np.array([x]))[0] - target_signal))
-        # Optimisation function
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', bounds=nls_param_lim, tol=1e-14)
     else:
-        x_0 = initial_gt[:-1]
-        sigma = initial_gt[-1]
+        if initial_gt is None:
+            assert sigma is not None, "sigma must be provided when initial_gt is None for a noise-corrected model."
+            x_0 = np.array([np.random.uniform(lim[0], lim[1]) for lim in nls_param_lim], dtype=float)
+        else:
+            x_0 = np.asarray(initial_gt[:-1], dtype=float)
+            sigma = initial_gt[-1]
         optim_fun = lambda x: np.sum(np.square(rice_mean(xgboost_model.predict(np.array([x]))[0], sigma) - target_signal))
-        # Optimisation function
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', bounds=nls_param_lim, tol=1e-14)
     x_sol = result.x
-    return [x_sol, x_0]
+    return [x_sol, x_0, float(result.fun)]
 
 
 def xgboost_powered_nls_parallel(xgboost_model, signal, N, microstruct_model, nls_param_lim, max_nls_verif=5, initial_gt=None):
@@ -149,20 +153,23 @@ def xgboost_powered_nls_loop_verified(xgboost_model, target_signal, microstruct_
     :return: verif_failed: array of booleans indicating if the NLS algorithm has touched the border of the parameter space
     """
     nls_loop_return = xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt)
-    x_sol, x_0 = nls_loop_return[0], nls_loop_return[1]
+    best_x_sol, best_x_0, best_mse = nls_loop_return[0], nls_loop_return[1], nls_loop_return[2]
+    x_sol = best_x_sol
     iter_nb = 1
     if not microstruct_model.has_noise_correction:
         n_moving_param = microstruct_model.n_params
+        sigma = None
     else:
         n_moving_param = microstruct_model.n_params - 1
+        sigma = initial_gt[-1] if initial_gt is not None else None
 
     while touch_border(x_sol, nls_param_lim, n_moving_param) and iter_nb < max_nls_verif:
-        nls_loop_return = xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None)
-        x_sol, x_0 = nls_loop_return[0], nls_loop_return[1]
+        nls_loop_return = xgboost_powered_nls_loop(
+            xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, sigma=sigma
+        )
+        x_sol, x_0_try, mse_try = nls_loop_return[0], nls_loop_return[1], nls_loop_return[2]
+        if mse_try < best_mse:
+            best_x_sol, best_x_0, best_mse = x_sol, x_0_try, mse_try
         iter_nb += 1
-    if touch_border(x_sol, nls_param_lim, n_moving_param) and iter_nb == max_nls_verif:
-        verif_failed = 1
-        # logging.info("Border touched " + str(int(max_nls_verif)) + " times !")
-    else:
-        verif_failed = 0
-    return [x_sol, x_0, verif_failed]
+    verif_failed = 1 if touch_border(best_x_sol, nls_param_lim, n_moving_param) else 0
+    return [best_x_sol, best_x_0, verif_failed]
