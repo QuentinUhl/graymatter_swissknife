@@ -1,13 +1,20 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
-from .smex import Smex
-from .functions.scipy_smex import smex_signal_from_vector, \
-    smex_jacobian_concatenated_from_vector
+from .smex import Smex, SmexLegacy
+from .functions.scipy_smex import (
+    smex_signal_from_vector,
+    smex_jacobian_concatenated_from_vector,
+)
+from .functions import scipy_smex_legacy as _legacy
 from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian, broad5
 
 
 class SmexRiceMean(MicroStructModel):
-    """SMEX / Neurite Exchange Imaging accounting for Wide Pulses model for diffusion MRI. Corrected for Rician noise."""
+    """SMEX / Neurite Exchange Imaging accounting for Wide Pulses model for diffusion MRI. Corrected for Rician noise.
+
+    Uses the fast exact SMEX-2 solver by default. Pass `backend='legacy'` (or instantiate
+    `SmexRiceMeanLegacy`) to reproduce the original pre-v2.0.0 SciPy implementation.
+    """
 
     # Class attributes
     n_params = 5
@@ -16,25 +23,25 @@ class SmexRiceMean(MicroStructModel):
     grid_search_nb_points = [15, 12, 8, 8]
     has_noise_correction = True
     non_corrected_model = Smex()
+    _default_backend = "fast"
 
-    def __init__(self, param_lim=classic_limits):
+    def __init__(self, param_lim=classic_limits, backend=None):
         super().__init__(name='SMEX_Rice_Mean')
-        self.param_lim = param_lim
+        self.param_lim = np.array(param_lim, dtype=float, copy=True)
         self.constraints = [self.constr_on_diffusivities]
+        self.backend = self._default_backend if backend is None else str(backend).lower()
+        if self.backend not in ("fast", "legacy"):
+            raise ValueError(f"Unknown SMEX backend '{self.backend}'. Expected 'fast' or 'legacy'.")
+        self.non_corrected_model = SmexLegacy() if self.backend == "legacy" else Smex()
 
     @staticmethod
     def constr_on_diffusivities(param):
         if np.array(param).ndim == 1:
-            # Put Di>De
             if param[1] < param[2]:
-                # exchange them
                 param[1], param[2] = param[2], param[1]
         elif np.array(param).ndim == 2:
-            # Put Di>De
             for iset in range(len(param)):
-                # if Di < De of the set iset
                 if param[iset, 1] < param[iset, 2]:
-                    # exchange them
                     param[iset, 1], param[iset, 2] = param[iset, 2], param[iset, 1]
         else:
             raise ValueError('Wrong dimension of parameters')
@@ -43,38 +50,50 @@ class SmexRiceMean(MicroStructModel):
     def set_param_lim(self, param_lim):
         self.param_lim = param_lim
 
-    @classmethod
-    def get_signal(cls, parameters, acq_parameters):
-        """Get signal from single Ground Truth."""
-        return rice_mean(smex_signal_from_vector(parameters[:4],
-                                                               acq_parameters.b, acq_parameters.delta,
-                                                               acq_parameters.small_delta),
-                         parameters[4])
+    def _use_legacy(self):
+        return getattr(self, "backend", self._default_backend) == "legacy"
 
-    @classmethod
-    def get_jacobian(cls, parameters, acq_parameters):
+    def get_signal(self, parameters, acq_parameters):
+        """Get signal from single Ground Truth."""
+        if self._use_legacy():
+            s = _legacy.smex_signal_from_vector(
+                parameters[:4], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+            )
+        else:
+            s = smex_signal_from_vector(
+                parameters[:4], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+            )
+        return rice_mean(s, parameters[4])
+
+    def get_jacobian(self, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
-        nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(parameters[:4], acq_parameters)
-        # nexi_fp_signal_vec = nexi_fp_vec_jac_concatenation[..., 0]
-        # nexi_fp_vec_jac = nexi_fp_vec_jac_concatenation[..., 1:5]
-        # Turn last parameter jacobian to 0 to avoid updates
+        if self._use_legacy():
+            nexi_fp_signal_vec, nexi_fp_vec_jac = _legacy.smex_jacobian_concatenated_from_vector(
+                parameters[:4], acq_parameters
+            )
+        else:
+            nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(
+                parameters[:4], acq_parameters
+            )
         _, nexi_fp_rm_vec_jac = rice_mean_and_jacobian(nexi_fp_signal_vec, parameters[4], dnu=nexi_fp_vec_jac)
         return nexi_fp_rm_vec_jac
 
-
-    @classmethod
-    def get_hessian(cls, parameters, acq_parameters):
+    def get_hessian(self, parameters, acq_parameters):
         return None
 
-
-    # Optimized methods for Non-linear Least Squares
-    @classmethod
-    def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
+    def get_mse_jacobian(self, parameters, acq_parameters, signal_gt):
         """Get jacobian of Mean Square Error from single Ground Truth."""
-        nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(parameters[:-1], acq_parameters)
-        # nexi_fp_signal_vec = nexi_fp_vec_jac_concatenation[..., 0]
-        # nexi_fp_vec_jac = nexi_fp_vec_jac_concatenation[..., 1:]
-        nexi_fp_rm_signal_vec, nexi_fp_rm_vec_jac = rice_mean_and_jacobian(nexi_fp_signal_vec, parameters[-1], dnu=nexi_fp_vec_jac)
+        if self._use_legacy():
+            nexi_fp_signal_vec, nexi_fp_vec_jac = _legacy.smex_jacobian_concatenated_from_vector(
+                parameters[:-1], acq_parameters
+            )
+        else:
+            nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(
+                parameters[:-1], acq_parameters
+            )
+        nexi_fp_rm_signal_vec, nexi_fp_rm_vec_jac = rice_mean_and_jacobian(
+            nexi_fp_signal_vec, parameters[-1], dnu=nexi_fp_vec_jac
+        )
         if acq_parameters.ndim == 1:
             mse_jacobian = np.sum(2 * nexi_fp_rm_vec_jac * broad5(nexi_fp_rm_signal_vec - signal_gt), axis=0)
         elif acq_parameters.ndim == 2:
@@ -84,3 +103,14 @@ class SmexRiceMean(MicroStructModel):
         # Turn last parameter jacobian to 0 to avoid updates
         mse_jacobian[..., -1] = np.zeros_like(mse_jacobian[..., -1])
         return mse_jacobian
+
+
+class SmexRiceMeanLegacy(SmexRiceMean):
+    """Legacy pre-v2.0.0 SciPy SMEX Rice Mean model preserved for reproducibility of published results."""
+
+    non_corrected_model = SmexLegacy()
+    _default_backend = "legacy"
+
+    def __init__(self, param_lim=SmexRiceMean.classic_limits):
+        super().__init__(param_lim=param_lim, backend="legacy")
+        self.name = 'SMEX_Legacy_Rice_Mean'

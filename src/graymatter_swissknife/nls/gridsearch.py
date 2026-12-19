@@ -56,17 +56,23 @@ def find_nls_initialization(
     if microstruct_model.has_noise_correction:
         non_corrected_model = microstruct_model.non_corrected_model
         logging.info(f"Generating {non_corrected_model.name} signal dictionary")
-        signal_dict = np.array(
-            Parallel(n_jobs=n_cores)(
-                delayed(non_corrected_model.get_signal)(params, acq_param) for params in tqdm(grid_combinations)
+        if hasattr(non_corrected_model, "get_signal_batch") and not getattr(non_corrected_model, "_use_legacy", lambda: False)():
+            signal_dict = non_corrected_model.get_signal_batch(parameters, acq_param)
+        else:
+            signal_dict = np.array(
+                Parallel(n_jobs=n_cores)(
+                    delayed(non_corrected_model.get_signal)(params, acq_param) for params in tqdm(grid_combinations)
+                )
             )
-        )
     else:
-        signal_dict = np.array(
-            Parallel(n_jobs=n_cores)(
-                delayed(microstruct_model.get_signal)(params, acq_param) for params in tqdm(grid_combinations)
+        if hasattr(microstruct_model, "get_signal_batch") and not getattr(microstruct_model, "_use_legacy", lambda: False)():
+            signal_dict = microstruct_model.get_signal_batch(parameters, acq_param)
+        else:
+            signal_dict = np.array(
+                Parallel(n_jobs=n_cores)(
+                    delayed(microstruct_model.get_signal)(params, acq_param) for params in tqdm(grid_combinations)
+                )
             )
-        )
     if debug:
         logging.info(f"Signal dictionary shape : {signal_dict.shape}")
 

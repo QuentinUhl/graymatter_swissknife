@@ -15,6 +15,8 @@ def find_model(model_name):
         return Smex()
     elif model_name == 'Nexi_Wide_PulsesRiceMean':
         return SmexRiceMean()
+    elif model_name in ('SmexLegacyRiceMean', 'SmexRiceMeanLegacy'):
+        return SmexRiceMeanLegacy()
     elif model_name == 'Nexi_Narrow_Pulses_Approximation':
         return Nexi()
     elif model_name == 'Nexi_Narrow_Pulses_ApproximationRiceMean':
