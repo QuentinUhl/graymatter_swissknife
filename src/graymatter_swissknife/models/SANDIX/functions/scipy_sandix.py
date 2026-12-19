@@ -47,12 +47,15 @@ def sandix_signal(tex, Di, De, f, rs, fs, b, delta, small_delta):
     """
     fs_tilde = f * fs
     f_tilde = f * (1 - fs) / (1 - fs_tilde)
-    return fs_tilde*sphere_murdaycotts(rs, 3, b, delta, small_delta) + (1-fs_tilde)*smex_signal(tex, Di, De, f_tilde, b, delta, small_delta)
+    return fs_tilde * sphere_murdaycotts(rs, 3, b, delta, small_delta) + (1 - fs_tilde) * smex_signal(
+        tex, Di, De, f_tilde, b, delta, small_delta
+    )
 
 
 def sandix_signal_from_vector(param, b, delta, small_delta):
     # param: [tex, Di, De, De, f, rs, fs]
     return sandix_signal(param[0], param[1], param[2], param[3], param[4], param[5], b, delta, small_delta)
+
 
 #######################################################################################################################
 # SANDIX jacobian
@@ -62,7 +65,9 @@ def sandix_signal_from_vector(param, b, delta, small_delta):
 def sandix_jacobian(tex, Di, De, f, rs, fs, b, delta, small_delta):
     fs_tilde = f * fs
     f_tilde = f * (1 - fs) / (1 - fs_tilde)
-    nexi_finite_pulses_signal_vec, nexi_vec_jac = smex_jacobian_concatenated(tex, Di, De, f_tilde, b, delta, small_delta)
+    nexi_finite_pulses_signal_vec, nexi_vec_jac = smex_jacobian_concatenated(
+        tex, Di, De, f_tilde, b, delta, small_delta
+    )
     # print(nexi_vec_jac_concatenation)
     # nexi_finite_pulses_signal_vec = nexi_vec_jac_concatenation[..., 0]
     # nexi_vec_jac = nexi_vec_jac_concatenation[..., 1:5]
@@ -75,10 +80,12 @@ def sandix_jacobian(tex, Di, De, f, rs, fs, b, delta, small_delta):
     s_sandix_jacobian_proxy[..., 5] = s_sphere - nexi_finite_pulses_signal_vec
 
     s_sandix_jacobian = np.copy(s_sandix_jacobian_proxy)
-    s_sandix_jacobian[..., 3] = ((1-fs)/((1-fs_tilde)**2) * s_sandix_jacobian_proxy[..., 3] +
-                                      fs * s_sandix_jacobian_proxy[..., 5])
-    s_sandix_jacobian[..., 5] = (-f*(1-f)/((1-fs_tilde)**2) * s_sandix_jacobian_proxy[..., 3] +
-                                      f * s_sandix_jacobian_proxy[..., 5])
+    s_sandix_jacobian[..., 3] = (1 - fs) / ((1 - fs_tilde) ** 2) * s_sandix_jacobian_proxy[
+        ..., 3
+    ] + fs * s_sandix_jacobian_proxy[..., 5]
+    s_sandix_jacobian[..., 5] = (
+        -f * (1 - f) / ((1 - fs_tilde) ** 2) * s_sandix_jacobian_proxy[..., 3] + f * s_sandix_jacobian_proxy[..., 5]
+    )
 
     return s_sandix_jacobian
 
@@ -111,10 +118,13 @@ def sandix_concat(tex, Di, De, f, rs, fs, b, delta, small_delta):
     s_sandix_concatenated_proxy[..., 6] = s_sphere - nexi_signal_vec
 
     s_sandix_concatenated = np.copy(s_sandix_concatenated_proxy)
-    s_sandix_concatenated[..., 4] = ((1-fs)/((1-fs_tilde)**2) * s_sandix_concatenated_proxy[..., 4] +
-                                          fs * s_sandix_concatenated_proxy[..., 6])
-    s_sandix_concatenated[..., 6] = (-f*(1-f)/((1-fs_tilde)**2) * s_sandix_concatenated_proxy[..., 4] +
-                                          f * s_sandix_concatenated_proxy[..., 6])
+    s_sandix_concatenated[..., 4] = (1 - fs) / ((1 - fs_tilde) ** 2) * s_sandix_concatenated_proxy[
+        ..., 4
+    ] + fs * s_sandix_concatenated_proxy[..., 6]
+    s_sandix_concatenated[..., 6] = (
+        -f * (1 - f) / ((1 - fs_tilde) ** 2) * s_sandix_concatenated_proxy[..., 4]
+        + f * s_sandix_concatenated_proxy[..., 6]
+    )
 
     return s_sandix_concatenated
 
@@ -144,5 +154,3 @@ def sandix_optimized_mse_jacobian(param, b, delta, small_delta, Y, b_delta_dimen
     else:
         raise NotImplementedError
     return mse_jacobian
-
-

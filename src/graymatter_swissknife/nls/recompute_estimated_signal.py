@@ -1,8 +1,7 @@
-#%%
+# %%
 
 
 import os
-import sys
 import logging
 import numpy as np
 import nibabel as nib
@@ -12,7 +11,9 @@ from tqdm import tqdm
 from joblib import Parallel, delayed
 
 
-def recompute_estimated_signal(estimations, microstruct_model, acq_param, powder_average_path, updated_mask_path, out_path, n_cores):
+def recompute_estimated_signal(
+    estimations, microstruct_model, acq_param, powder_average_path, updated_mask_path, out_path, n_cores
+):
     """
     Recompute the estimated signal using the estimations and the microstructural model.
 
@@ -42,8 +43,7 @@ def recompute_estimated_signal(estimations, microstruct_model, acq_param, powder
     n_masked = int(np.sum(updated_mask))
     if estimations.shape[0] != n_masked:
         raise ValueError(
-            f"Number of estimated voxels ({estimations.shape[0]}) does not match "
-            f"number of masked voxels ({n_masked})."
+            f"Number of estimated voxels ({estimations.shape[0]}) does not match number of masked voxels ({n_masked})."
         )
 
     # Compute the signal using parallelization

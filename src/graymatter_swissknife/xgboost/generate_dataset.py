@@ -16,16 +16,18 @@ def generate_dataset(microstruct_model, acq_param, n_samples, sigma=None, n_core
     Returns:
         np.ndarray: The generated dataset.
     """
-    # Initialize the parameters given the parameter limits    
+    # Initialize the parameters given the parameter limits
     synthetic_param = MIcroSTructureParameters(microstruct_model, None)
-    synthetic_param, normalized_synthetic_param = synthetic_param.initialize_random_parameters(n_samples, microstruct_model)
+    synthetic_param, normalized_synthetic_param = synthetic_param.initialize_random_parameters(
+        n_samples, microstruct_model
+    )
 
     # Remove the last parameter (sigma) from synthetic_param and normalized_synthetic_param if the model has a Rician mean correction
     if microstruct_model.has_noise_correction:
         synthetic_param = synthetic_param[:, :-1]
         normalized_synthetic_param = normalized_synthetic_param[:, :-1]
 
-    # Generate the synthetic signals from the parameters and the microstructure model   
+    # Generate the synthetic signals from the parameters and the microstructure model
     if microstruct_model.has_noise_correction:
         assert sigma is not None, "The standard deviation of the Rician noise must be provided"
         non_corrected_model = microstruct_model.non_corrected_model
@@ -42,9 +44,12 @@ def generate_dataset(microstruct_model, acq_param, n_samples, sigma=None, n_core
         # Select random sigma values n_samples times with replacement from the given sigma values
         random_sigma = np.random.choice(non_nan_sigma, n_samples, replace=True)
         # Add Rician noise to the synthetic signals
-        real_part = synthetic_signal + np.random.randn(synthetic_signal.shape[0], synthetic_signal.shape[1]) * random_sigma[:, None]
+        real_part = (
+            synthetic_signal
+            + np.random.randn(synthetic_signal.shape[0], synthetic_signal.shape[1]) * random_sigma[:, None]
+        )
         imag_part = np.random.randn(synthetic_signal.shape[0], synthetic_signal.shape[1]) * random_sigma[:, None]
-        synthetic_signal = np.sqrt(real_part ** 2 + imag_part ** 2)
+        synthetic_signal = np.sqrt(real_part**2 + imag_part**2)
     else:
         synthetic_signal = np.array(
             Parallel(n_jobs=n_cores)(

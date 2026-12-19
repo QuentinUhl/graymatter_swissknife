@@ -9,11 +9,11 @@ def save_estimations_as_nifti(estimations, model, powder_average_path, mask_path
     powder_average = nib.load(powder_average_path).get_fdata()
     if powder_average.ndim == 4:
         powder_average = np.sum(powder_average, axis=-1)
-    
+
     if mask_path is not None:
         # threshold for the mask (coulb also be 0.33)
         # If you touch it, please change it also in powderaverage.py
-        mask_threshold = 0 
+        mask_threshold = 0
         mask = nib.load(mask_path).get_fdata()
         mask = (mask > mask_threshold).astype(bool)
         mask = mask & (~np.isnan(powder_average))
@@ -33,7 +33,9 @@ def save_estimations_as_nifti(estimations, model, powder_average_path, mask_path
             nib.save(param_map_nifti, f'{out_path}/{model.name.lower()}_{param_name.lower()}.nii.gz')
             logging.info(f'{model.name.lower()}_{param_name.lower()}.nii.gz saved in {out_path}')
         else:
-            nib.save(param_map_nifti, f'{out_path}/{optimization_method}_{model.name.lower()}_{param_name.lower()}.nii.gz')
+            nib.save(
+                param_map_nifti, f'{out_path}/{optimization_method}_{model.name.lower()}_{param_name.lower()}.nii.gz'
+            )
             logging.info(f'{optimization_method}_{model.name.lower()}_{param_name.lower()}.nii.gz saved in {out_path}')
 
 
@@ -43,11 +45,11 @@ def save_initialization_as_nifti(initializations, model, powder_average_path, ma
     powder_average = nib.load(powder_average_path).get_fdata()
     if powder_average.ndim == 4:
         powder_average = np.sum(powder_average, axis=-1)
-    
+
     if mask_path is not None:
         # threshold for the mask (coulb also be 0.33)
         # If you touch it, please change it also in powderaverage.py
-        mask_threshold = 0 
+        mask_threshold = 0
         mask = nib.load(mask_path).get_fdata()
         mask = (mask > mask_threshold).astype(bool)
         mask = mask & (~np.isnan(powder_average))

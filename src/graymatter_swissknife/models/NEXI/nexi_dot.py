@@ -1,7 +1,10 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
-from .functions.scipy_nexi_dot import nexi_dot_signal_from_vector, \
-    nexi_dot_jacobian_from_vector, nexi_dot_optimized_mse_jacobian
+from .functions.scipy_nexi_dot import (
+    nexi_dot_signal_from_vector,
+    nexi_dot_jacobian_from_vector,
+    nexi_dot_optimized_mse_jacobian,
+)
 
 
 class NexiDot(MicroStructModel):
@@ -59,4 +62,6 @@ class NexiDot(MicroStructModel):
     @classmethod
     def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
         """Get signal from single Ground Truth."""
-        return nexi_dot_optimized_mse_jacobian(parameters, acq_parameters.b, acq_parameters.td, signal_gt, acq_parameters.ndim)
+        return nexi_dot_optimized_mse_jacobian(
+            parameters, acq_parameters.b, acq_parameters.td, signal_gt, acq_parameters.ndim
+        )

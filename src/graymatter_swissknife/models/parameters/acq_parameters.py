@@ -18,7 +18,9 @@ class AcquisitionParameters(ABC):
             # diffusion time td
             self.td = self.delta - self.small_delta / 3
         else:
-            logging.warning("The gradient duration 𝛿 is not provided. The diffusion time td=Δ-δ/3 will be equal to Δ only.")
+            logging.warning(
+                "The gradient duration 𝛿 is not provided. The diffusion time td=Δ-δ/3 will be equal to Δ only."
+            )
             self.small_delta = None
             self.td = self.delta
         # resulting number of acquisitions

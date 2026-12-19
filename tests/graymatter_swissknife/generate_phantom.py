@@ -30,7 +30,7 @@ def generate_phantom():
     b = np.array([0, 1, 0, 2, 4, 0, 1, 2, 5])
     t = np.array([20, 20, 30, 30, 30, 40, 40, 40, 40])
 
-    for ind in range(27):
+    for _ in range(27):
         tex = 2 + 98 * rng.rand()
         Di = 2 + rng.rand()
         De = 0.5 + rng.rand()

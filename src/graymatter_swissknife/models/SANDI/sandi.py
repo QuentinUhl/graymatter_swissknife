@@ -1,5 +1,6 @@
 from ...models.microstructure_models import MicroStructModel
 from .functions.scipy_sandi import sandi_signal_from_vector, sandi_jacobian_from_vector, sandi_optimized_mse_jacobian
+
 # from models.SANDI.functions.torch_sandi import torch_sandi_signal_from_vector
 import numpy as np
 
@@ -48,8 +49,9 @@ class Sandi(MicroStructModel):
     @classmethod
     def get_jacobian(cls, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
-        signal, jacobian = sandi_jacobian_from_vector(parameters, acq_parameters.b, acq_parameters.delta,
-                                                      acq_parameters.small_delta)
+        signal, jacobian = sandi_jacobian_from_vector(
+            parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+        )
         return jacobian
 
     @classmethod
@@ -61,9 +63,14 @@ class Sandi(MicroStructModel):
     @classmethod
     def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
         """Get signal from single Ground Truth."""
-        return sandi_optimized_mse_jacobian(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta,
-                                            signal_gt, acq_parameters.ndim)
-
+        return sandi_optimized_mse_jacobian(
+            parameters,
+            acq_parameters.b,
+            acq_parameters.delta,
+            acq_parameters.small_delta,
+            signal_gt,
+            acq_parameters.ndim,
+        )
 
     # @classmethod
     # def get_torch_signal(cls, parameters, acq_parameters):

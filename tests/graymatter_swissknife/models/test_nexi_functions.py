@@ -52,7 +52,6 @@ def test_nexi_signal_from_vector():
     tex = 30
     Di = 2
     De = 1.0
-    Dp = 1.0
     f = 0.4
 
     param_vector = np.array([tex, Di, De, f])

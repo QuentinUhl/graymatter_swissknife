@@ -3,7 +3,7 @@ Apache-2.0 license
 
 Copyright (c) 2023 Quentin Uhl, Ileana O. Jelescu
 
-Please cite 
+Please cite
 "Quantifying human gray matter microstructure using neurite exchange imaging (NEXI) and 300 mT/m gradients"
 Quentin Uhl, Tommaso Pavan, Malwina Molendowska, Derek K. Jones, Marco Palombo, Ileana Ozana Jelescu
 Imaging Neuroscience (2024) 2: 1-19.
@@ -39,8 +39,8 @@ def M(x, b, t, tex, Di, De, Dp, f):
     :param f: the volume fraction of neurites
     :return: the integrand
     """
-    D1 = Di * b * (x ** 2)
-    D2 = Dp * b + (De - Dp) * b * (x ** 2)
+    D1 = Di * b * (x**2)
+    D2 = Dp * b + (De - Dp) * b * (x**2)
     Discr = np.square((t / tex) * (1 - 2 * f) + D1 - D2) + 4 * np.square(t / tex) * f * (1 - f)
     Discr_12 = np.sqrt(Discr)  # Discriminant ** (1/2)
     lp = (t / tex + D1 + D2) / 2 + Discr_12 / 2
@@ -79,8 +79,8 @@ nexi_signal_from_vector = lambda param, b, t: nexi_signal(
 
 
 def M_jac(x, b, t, tex, Di, De, Dp, f):
-    D1 = Di * b * (x ** 2)
-    D2 = Dp * b + (De - Dp) * b * (x ** 2)
+    D1 = Di * b * (x**2)
+    D2 = Dp * b + (De - Dp) * b * (x**2)
     Discr = np.square((t / tex) * (1 - 2 * f) + D1 - D2) + 4 * np.square(t / tex) * f * (1 - f)
     Discr_12 = np.sqrt(Discr)  # Discr ** (1/2)
     Discr_32 = Discr * Discr_12  # Discr ** (3/2)
@@ -90,14 +90,14 @@ def M_jac(x, b, t, tex, Di, De, Dp, f):
     Pm = 1 - Pp
 
     # Derivatives of t_ex
-    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex ** 2)) - 8 * np.square(t) * f * (
+    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex**2)) - 8 * np.square(t) * f * (
         1 - f
-    ) / (tex ** 3)
-    lp_tex = -(t / (tex ** 2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
-    lm_tex = -(t / (tex ** 2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
+    ) / (tex**3)
+    lp_tex = -(t / (tex**2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
+    lm_tex = -(t / (tex**2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
     Pp_tex = np.divide(-lm_tex, Discr_12) - np.divide((f * D1 + (1 - f) * D2 - lm) * Discr_tex, 2 * Discr_32)
     # Derivatives of Di
-    D1_Di = b * (x ** 2)
+    D1_Di = b * (x**2)
     Discr_Di = 2 * D1_Di * ((t / tex) * (1 - 2 * f) + D1 - D2)
     lp_Di = D1_Di / 2 + np.divide(Discr_Di, Discr_12) / 4
     lm_Di = D1_Di / 2 - np.divide(Discr_Di, Discr_12) / 4
@@ -214,8 +214,8 @@ def nexi_optimized_mse_hessian(param, b, td, Y, protocol_ndim=2):
 
 
 def M_jac_concat(x, b, t, tex, Di, De, Dp, f):
-    D1 = Di * b * (x ** 2)
-    D2 = Dp * b + (De - Dp) * b * (x ** 2)
+    D1 = Di * b * (x**2)
+    D2 = Dp * b + (De - Dp) * b * (x**2)
     Discr = np.square((t / tex) * (1 - 2 * f) + D1 - D2) + 4 * np.square(t / tex) * f * (1 - f)
     Discr_12 = np.sqrt(Discr)  # Discr ** (1/2)
     Discr_32 = Discr * Discr_12  # Discr ** (3/2)
@@ -225,14 +225,14 @@ def M_jac_concat(x, b, t, tex, Di, De, Dp, f):
     Pm = 1 - Pp
 
     # Derivatives of t_ex
-    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex ** 2)) - 8 * np.square(t) * f * (
+    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex**2)) - 8 * np.square(t) * f * (
         1 - f
-    ) / (tex ** 3)
-    lp_tex = -(t / (tex ** 2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
-    lm_tex = -(t / (tex ** 2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
+    ) / (tex**3)
+    lp_tex = -(t / (tex**2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
+    lm_tex = -(t / (tex**2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
     Pp_tex = np.divide(-lm_tex, Discr_12) - np.divide((f * D1 + (1 - f) * D2 - lm) * Discr_tex, 2 * Discr_32)
     # Derivatives of Di
-    D1_Di = b * (x ** 2)
+    D1_Di = b * (x**2)
     Discr_Di = 2 * D1_Di * ((t / tex) * (1 - 2 * f) + D1 - D2)
     lp_Di = D1_Di / 2 + np.divide(Discr_Di, Discr_12) / 4
     lm_Di = D1_Di / 2 - np.divide(Discr_Di, Discr_12) / 4
@@ -316,8 +316,8 @@ nexi_jacobian_concatenated_from_vector = lambda param, b, t: nexi_jacobian_conca
 
 
 def M_hess(x, b, t, tex, Di, De, Dp, f):
-    D1 = Di * b * (x ** 2)
-    D2 = Dp * b + (De - Dp) * b * (x ** 2)
+    D1 = Di * b * (x**2)
+    D2 = Dp * b + (De - Dp) * b * (x**2)
     Discr = np.square((t / tex) * (1 - 2 * f) + D1 - D2) + 4 * np.square(t / tex) * f * (1 - f)
     Discr_12 = np.sqrt(Discr)  # Discr ** (1/2)
     Discr_32 = Discr * Discr_12  # Discr ** (3/2)
@@ -329,14 +329,14 @@ def M_hess(x, b, t, tex, Di, De, Dp, f):
     Pm = 1 - Pp
 
     # Derivatives of t_ex
-    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex ** 2)) - 8 * np.square(t) * f * (
+    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex**2)) - 8 * np.square(t) * f * (
         1 - f
-    ) / (tex ** 3)
-    lp_tex = -(t / (tex ** 2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
-    lm_tex = -(t / (tex ** 2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
+    ) / (tex**3)
+    lp_tex = -(t / (tex**2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
+    lm_tex = -(t / (tex**2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
     Pp_tex = np.divide(-lm_tex, Discr_12) - np.divide((f * D1 + (1 - f) * D2 - lm) * Discr_tex, 2 * Discr_32)
     # Derivatives of Di
-    D1_Di = b * (x ** 2)
+    D1_Di = b * (x**2)
     Discr_Di = 2 * D1_Di * ((t / tex) * (1 - 2 * f) + D1 - D2)
     lp_Di = D1_Di / 2 + np.divide(Discr_Di, Discr_12) / 4
     lm_Di = D1_Di / 2 - np.divide(Discr_Di, Discr_12) / 4
@@ -367,26 +367,26 @@ def M_hess(x, b, t, tex, Di, De, Dp, f):
 
     # Hessian of Discr
     Discr_tex_tex = (
-        2 * np.square(-t / (tex ** 2) * (1 - 2 * f))
-        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex ** 3) * (1 - 2 * f))
-        + 24 * np.square(t / (tex ** 2)) * f * (1 - f)
+        2 * np.square(-t / (tex**2) * (1 - 2 * f))
+        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex**3) * (1 - 2 * f))
+        + 24 * np.square(t / (tex**2)) * f * (1 - f)
     )
-    Discr_tex_Di = 2 * D1_Di * (-(t / (tex ** 2)) * (1 - 2 * f))
-    Discr_tex_De = -2 * D2_De * (-t / (tex ** 2) * (1 - 2 * f))
+    Discr_tex_Di = 2 * D1_Di * (-(t / (tex**2)) * (1 - 2 * f))
+    Discr_tex_De = -2 * D2_De * (-t / (tex**2) * (1 - 2 * f))
     Discr_tex_f = (
-        2 * (-2 * t / tex) * (-t / (tex ** 2) * (1 - 2 * f))
-        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex ** 2))
-        - 8 * np.square(t) / (tex ** 3) * (1 - 2 * f)
+        2 * (-2 * t / tex) * (-t / (tex**2) * (1 - 2 * f))
+        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex**2))
+        - 8 * np.square(t) / (tex**3) * (1 - 2 * f)
     )
-    Discr_Di_Di = 2 * (D1_Di ** 2)
+    Discr_Di_Di = 2 * (D1_Di**2)
     Discr_Di_De = -2 * D1_Di * D2_De
     Discr_Di_f = -4 * D1_Di * t / tex
-    Discr_De_De = 2 * (D2_De ** 2)
+    Discr_De_De = 2 * (D2_De**2)
     Discr_De_f = 4 * D2_De * t / tex
     # Discr_f_f = 0
 
     # Hessian of lp
-    lp_tex_tex = t / (tex ** 3) + Discr_tex_tex / (4 * Discr_12) - Discr_tex * Discr_tex / (8 * Discr_32)
+    lp_tex_tex = t / (tex**3) + Discr_tex_tex / (4 * Discr_12) - Discr_tex * Discr_tex / (8 * Discr_32)
     lp_tex_Di = Discr_tex_Di / (4 * Discr_12) - Discr_tex * Discr_Di / (8 * Discr_32)
     lp_tex_De = Discr_tex_De / (4 * Discr_12) - Discr_tex * Discr_De / (8 * Discr_32)
     lp_tex_f = Discr_tex_f / (4 * Discr_12) - Discr_tex * Discr_f / (8 * Discr_32)
@@ -398,7 +398,7 @@ def M_hess(x, b, t, tex, Di, De, Dp, f):
     lp_f_f = -Discr_f * Discr_f / (8 * Discr_32)
 
     # Hessian of lm
-    lm_tex_tex = t / (tex ** 3) - Discr_tex_tex / (4 * Discr_12) + Discr_tex * Discr_tex / (8 * Discr_32)
+    lm_tex_tex = t / (tex**3) - Discr_tex_tex / (4 * Discr_12) + Discr_tex * Discr_tex / (8 * Discr_32)
     lm_tex_Di = -Discr_tex_Di / (4 * Discr_12) + Discr_tex * Discr_Di / (8 * Discr_32)
     lm_tex_De = -Discr_tex_De / (4 * Discr_12) + Discr_tex * Discr_De / (8 * Discr_32)
     lm_tex_f = -Discr_tex_f / (4 * Discr_12) + Discr_tex * Discr_f / (8 * Discr_32)
@@ -564,8 +564,8 @@ nexi_hessian_from_vector = lambda param, b, t: nexi_hessian(
 
 
 def M_hess_concat(x, b, t, tex, Di, De, Dp, f):
-    D1 = Di * b * (x ** 2)
-    D2 = Dp * b + (De - Dp) * b * (x ** 2)
+    D1 = Di * b * (x**2)
+    D2 = Dp * b + (De - Dp) * b * (x**2)
     Discr = np.square((t / tex) * (1 - 2 * f) + D1 - D2) + 4 * np.square(t / tex) * f * (1 - f)
     Discr_12 = np.sqrt(Discr)  # Discr ** (1/2)
     Discr_32 = Discr * Discr_12  # Discr ** (3/2)
@@ -577,14 +577,14 @@ def M_hess_concat(x, b, t, tex, Di, De, Dp, f):
     Pm = 1 - Pp
 
     # Derivatives of t_ex
-    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex ** 2)) - 8 * np.square(t) * f * (
+    Discr_tex = ((t / tex) * (1 - 2 * f) + D1 - D2) * (-2 * (1 - 2 * f) * t / (tex**2)) - 8 * np.square(t) * f * (
         1 - f
-    ) / (tex ** 3)
-    lp_tex = -(t / (tex ** 2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
-    lm_tex = -(t / (tex ** 2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
+    ) / (tex**3)
+    lp_tex = -(t / (tex**2)) / 2 + np.divide(Discr_tex, Discr_12) / 4
+    lm_tex = -(t / (tex**2)) / 2 - np.divide(Discr_tex, Discr_12) / 4
     Pp_tex = np.divide(-lm_tex, Discr_12) - np.divide((f * D1 + (1 - f) * D2 - lm) * Discr_tex, 2 * Discr_32)
     # Derivatives of Di
-    D1_Di = b * (x ** 2)
+    D1_Di = b * (x**2)
     Discr_Di = 2 * D1_Di * ((t / tex) * (1 - 2 * f) + D1 - D2)
     lp_Di = D1_Di / 2 + np.divide(Discr_Di, Discr_12) / 4
     lm_Di = D1_Di / 2 - np.divide(Discr_Di, Discr_12) / 4
@@ -615,26 +615,26 @@ def M_hess_concat(x, b, t, tex, Di, De, Dp, f):
 
     # Hessian of Discr
     Discr_tex_tex = (
-        2 * np.square(-t / (tex ** 2) * (1 - 2 * f))
-        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex ** 3) * (1 - 2 * f))
-        + 24 * np.square(t / (tex ** 2)) * f * (1 - f)
+        2 * np.square(-t / (tex**2) * (1 - 2 * f))
+        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex**3) * (1 - 2 * f))
+        + 24 * np.square(t / (tex**2)) * f * (1 - f)
     )
-    Discr_tex_Di = 2 * D1_Di * (-(t / (tex ** 2)) * (1 - 2 * f))
-    Discr_tex_De = -2 * D2_De * (-t / (tex ** 2) * (1 - 2 * f))
+    Discr_tex_Di = 2 * D1_Di * (-(t / (tex**2)) * (1 - 2 * f))
+    Discr_tex_De = -2 * D2_De * (-t / (tex**2) * (1 - 2 * f))
     Discr_tex_f = (
-        2 * (-2 * t / tex) * (-t / (tex ** 2) * (1 - 2 * f))
-        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex ** 2))
-        - 8 * np.square(t) / (tex ** 3) * (1 - 2 * f)
+        2 * (-2 * t / tex) * (-t / (tex**2) * (1 - 2 * f))
+        + 2 * ((t / tex) * (1 - 2 * f) + D1 - D2) * (2 * t / (tex**2))
+        - 8 * np.square(t) / (tex**3) * (1 - 2 * f)
     )
-    Discr_Di_Di = 2 * (D1_Di ** 2)
+    Discr_Di_Di = 2 * (D1_Di**2)
     Discr_Di_De = -2 * D1_Di * D2_De
     Discr_Di_f = -4 * D1_Di * t / tex
-    Discr_De_De = 2 * (D2_De ** 2)
+    Discr_De_De = 2 * (D2_De**2)
     Discr_De_f = 4 * D2_De * t / tex
     # Discr_f_f = 0
 
     # Hessian of lp
-    lp_tex_tex = t / (tex ** 3) + Discr_tex_tex / (4 * Discr_12) - Discr_tex * Discr_tex / (8 * Discr_32)
+    lp_tex_tex = t / (tex**3) + Discr_tex_tex / (4 * Discr_12) - Discr_tex * Discr_tex / (8 * Discr_32)
     lp_tex_Di = Discr_tex_Di / (4 * Discr_12) - Discr_tex * Discr_Di / (8 * Discr_32)
     lp_tex_De = Discr_tex_De / (4 * Discr_12) - Discr_tex * Discr_De / (8 * Discr_32)
     lp_tex_f = Discr_tex_f / (4 * Discr_12) - Discr_tex * Discr_f / (8 * Discr_32)
@@ -646,7 +646,7 @@ def M_hess_concat(x, b, t, tex, Di, De, Dp, f):
     lp_f_f = -Discr_f * Discr_f / (8 * Discr_32)
 
     # Hessian of lm
-    lm_tex_tex = t / (tex ** 3) - Discr_tex_tex / (4 * Discr_12) + Discr_tex * Discr_tex / (8 * Discr_32)
+    lm_tex_tex = t / (tex**3) - Discr_tex_tex / (4 * Discr_12) + Discr_tex * Discr_tex / (8 * Discr_32)
     lm_tex_Di = -Discr_tex_Di / (4 * Discr_12) + Discr_tex * Discr_Di / (8 * Discr_32)
     lm_tex_De = -Discr_tex_De / (4 * Discr_12) + Discr_tex * Discr_De / (8 * Discr_32)
     lm_tex_f = -Discr_tex_f / (4 * Discr_12) + Discr_tex * Discr_f / (8 * Discr_32)

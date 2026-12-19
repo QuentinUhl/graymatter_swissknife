@@ -36,9 +36,7 @@ def find_nls_initialization_with_xgboost(
     # Generate the parameter grid combinations (avoiding the limits of the bounds)
     param_grid = []
     for p in range(n_moving_param):
-        param_grid.append(
-            np.linspace(0, 1, grid_search_nb_points[p] + 2)[1:-1].tolist()
-        )
+        param_grid.append(np.linspace(0, 1, grid_search_nb_points[p] + 2)[1:-1].tolist())
     grid_combinations = np.array(list(itertools.product(*param_grid)))
     parameters = grid_combinations
 
@@ -48,7 +46,7 @@ def find_nls_initialization_with_xgboost(
         logging.info(f"Generating {non_corrected_model.name} signal dictionary using the XGBoost trained model")
     else:
         logging.info(f"Generating {microstruct_model.name} signal dictionary using the XGBoost trained model")
-    
+
     signal_dict = xgboost_model.predict(grid_combinations)
 
     if debug:
@@ -128,4 +126,3 @@ def least_square_argmin_rician_corrected(signal_i, sigma_i, initial_signal_dict,
     else:
         raise NotImplementedError
     return parameters[np.unravel_index(lstsqr.argmin(), lstsqr.shape)]
-

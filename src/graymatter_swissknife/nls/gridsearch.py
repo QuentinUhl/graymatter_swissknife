@@ -26,9 +26,9 @@ def find_nls_initialization(
     overlap = 1  # from 0 to 1 : 0 mean no overlap of the grid ranges, 1 means complete overlap
 
     # Check that the number of parameters in the grid search and in the model are the same
-    assert microstruct_model.n_params == len(
-        grid_search_param_lim
-    ), "Number of parameters in the grid search and in the model are different"
+    assert microstruct_model.n_params == len(grid_search_param_lim), (
+        "Number of parameters in the grid search and in the model are different"
+    )
 
     # Define number of moving parameters
     if microstruct_model.has_noise_correction:
@@ -47,7 +47,9 @@ def find_nls_initialization(
             param_grid.append([grid_search_param_lim[p][0]])
         else:
             param_grid.append(
-                np.linspace(grid_search_param_lim[p][0], grid_search_param_lim[p][1], grid_search_nb_points[p] + 2)[1:-1].tolist()
+                np.linspace(grid_search_param_lim[p][0], grid_search_param_lim[p][1], grid_search_nb_points[p] + 2)[
+                    1:-1
+                ].tolist()
             )
     grid_combinations = list(itertools.product(*param_grid))
     parameters = np.array(grid_combinations)
@@ -56,7 +58,10 @@ def find_nls_initialization(
     if microstruct_model.has_noise_correction:
         non_corrected_model = microstruct_model.non_corrected_model
         logging.info(f"Generating {non_corrected_model.name} signal dictionary")
-        if hasattr(non_corrected_model, "get_signal_batch") and not getattr(non_corrected_model, "_use_legacy", lambda: False)():
+        if (
+            hasattr(non_corrected_model, "get_signal_batch")
+            and not getattr(non_corrected_model, "_use_legacy", lambda: False)()
+        ):
             signal_dict = non_corrected_model.get_signal_batch(parameters, acq_param)
         else:
             signal_dict = np.array(
@@ -65,7 +70,10 @@ def find_nls_initialization(
                 )
             )
     else:
-        if hasattr(microstruct_model, "get_signal_batch") and not getattr(microstruct_model, "_use_legacy", lambda: False)():
+        if (
+            hasattr(microstruct_model, "get_signal_batch")
+            and not getattr(microstruct_model, "_use_legacy", lambda: False)()
+        ):
             signal_dict = microstruct_model.get_signal_batch(parameters, acq_param)
         else:
             signal_dict = np.array(

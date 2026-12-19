@@ -58,17 +58,13 @@ class Smex(MicroStructModel):
             return _legacy.smex_signal_from_vector(
                 parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
             )
-        return smex_signal_from_vector(
-            parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
-        )
+        return smex_signal_from_vector(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
 
     def get_signal_batch(self, parameters_batch, acq_parameters):
         """Fast batched signal evaluation for dictionary / grid search (fast backend only)."""
         if self._use_legacy():
             return np.array([self.get_signal(p, acq_parameters) for p in parameters_batch])
-        return smex_signal_batch(
-            parameters_batch, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
-        )
+        return smex_signal_batch(parameters_batch, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
 
     def get_jacobian(self, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
@@ -76,9 +72,7 @@ class Smex(MicroStructModel):
             return _legacy.smex_jacobian_from_vector(
                 parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
             )
-        return smex_jacobian_from_vector(
-            parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
-        )
+        return smex_jacobian_from_vector(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
 
     def get_hessian(self, parameters, acq_parameters):
         return None

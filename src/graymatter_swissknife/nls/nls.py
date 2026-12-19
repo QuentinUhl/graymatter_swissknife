@@ -13,9 +13,7 @@ def _normalize_optimizer(optimizer):
     if opt == "lbfgsb":
         opt = "l-bfgs-b"
     if opt not in SUPPORTED_OPTIMIZERS:
-        raise ValueError(
-            f"Unsupported NLS optimizer '{optimizer}'. Expected one of {SUPPORTED_OPTIMIZERS}."
-        )
+        raise ValueError(f"Unsupported NLS optimizer '{optimizer}'. Expected one of {SUPPORTED_OPTIMIZERS}.")
     return opt
 
 
@@ -88,6 +86,7 @@ def _solve_trf(target_signal, microstruct_model, acq_param, nls_param_lim, x_0):
         # Verify get_jacobian actually returns an array (some models return None)
         test_j = microstruct_model.get_jacobian(_assemble(x0_free), acq_param)
         if test_j is not None:
+
             def jac_fun(xf):
                 j = microstruct_model.get_jacobian(_assemble(xf), acq_param)
                 jf = j.reshape(-1, n_params)[:, free_idx]
@@ -316,6 +315,7 @@ def nls_loop_verified(
     """
     Verification of each NLS loop max_nls_verif times, always keeping the lowest-MSE solution across restarts.
     """
+
     def _mse(x):
         r = microstruct_model.get_signal(x, acq_param) - target_signal
         val = float(np.sum(np.square(r)))

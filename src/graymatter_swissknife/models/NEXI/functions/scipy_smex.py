@@ -5,7 +5,6 @@ The original pre-v2.0.0 SciPy implementation is preserved unmodified in `scipy_s
 
 import numpy as np
 from .smex_fast import (
-    HAS_NUMBA,
     smex_fast_signal,
     smex_fast_signal_and_jacobian,
     smex_fast_batch,
@@ -35,8 +34,13 @@ def smex_jacobian_from_vector(param, b, delta, small_delta):
 
 def smex_jacobian_concatenated_from_vector(param, acq_parameters):
     return smex_fast_signal_and_jacobian(
-        param[0], param[1], param[2], param[3],
-        acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta,
+        param[0],
+        param[1],
+        param[2],
+        param[3],
+        acq_parameters.b,
+        acq_parameters.delta,
+        acq_parameters.small_delta,
     )
 
 

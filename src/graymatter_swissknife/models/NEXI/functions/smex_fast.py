@@ -147,11 +147,15 @@ def _smex_pgse_signal_np(tex, Di, De, fi, bs, Dls, dls, TEs, R2i, R2e, eps2, w_g
                 q2_s1 = _A2 * q2_1 + _A1 * q2_2
                 q2_s2 = _A1 * q2_1 + _A2 * q2_2
 
-                e00, e01, e11 = _expm2_sym_np(h2 * (-rs - R2i) - h * q2_s1 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s1 * De)
+                e00, e01, e11 = _expm2_sym_np(
+                    h2 * (-rs - R2i) - h * q2_s1 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s1 * De
+                )
                 t0_ = e00 * w0 + e01 * w1
                 t1_ = e01 * w0 + e11 * w1
 
-                e00, e01, e11 = _expm2_sym_np(h2 * (-rs - R2i) - h * q2_s2 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s2 * De)
+                e00, e01, e11 = _expm2_sym_np(
+                    h2 * (-rs - R2i) - h * q2_s2 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s2 * De
+                )
                 w0 = e00 * t0_ + e01 * t1_
                 w1 = e01 * t0_ + e11 * t1_
         elif dl > 0.0:
@@ -348,8 +352,10 @@ if HAS_NUMBA:
         b_p = q2m * dl / 3.0
         eta = d_max * b_p
         rate = inv_tex * dl
-        n_est = 3.0 + 1.45 * math.sqrt(eta if eta > 0.0 else 0.0) + 0.45 * math.sqrt(
-            rate * eta if rate * eta > 0.0 else 0.0
+        n_est = (
+            3.0
+            + 1.45 * math.sqrt(eta if eta > 0.0 else 0.0)
+            + 0.45 * math.sqrt(rate * eta if rate * eta > 0.0 else 0.0)
         )
         ns = int(math.ceil(n_est))
         if ns < 3:
@@ -423,11 +429,15 @@ if HAS_NUMBA:
                         q2_s1 = _A2 * q2_1 + _A1 * q2_2
                         q2_s2 = _A1 * q2_1 + _A2 * q2_2
 
-                        e00, e01, e11 = _expm2_sym(h2 * (-rs - R2i) - h * q2_s1 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s1 * De)
+                        e00, e01, e11 = _expm2_sym(
+                            h2 * (-rs - R2i) - h * q2_s1 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s1 * De
+                        )
                         t0_ = e00 * w0 + e01 * w1
                         t1_ = e01 * w0 + e11 * w1
 
-                        e00, e01, e11 = _expm2_sym(h2 * (-rs - R2i) - h * q2_s2 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s2 * De)
+                        e00, e01, e11 = _expm2_sym(
+                            h2 * (-rs - R2i) - h * q2_s2 * Di_m, c1, h2 * (-rb - R2e) - h * q2_s2 * De
+                        )
                         w0 = e00 * t0_ + e01 * t1_
                         w1 = e01 * t0_ + e11 * t1_
                 elif dl > 0.0:
@@ -512,8 +522,14 @@ if HAS_NUMBA:
                 Di_m = Di * e2
                 w0 = sfi
                 w1 = sfe
-                dw0[0] = 0.0; dw0[1] = 0.0; dw0[2] = 0.0; dw0[3] = dv0_0_fi
-                dw1[0] = 0.0; dw1[1] = 0.0; dw1[2] = 0.0; dw1[3] = dv0_1_fi
+                dw0[0] = 0.0
+                dw0[1] = 0.0
+                dw0[2] = 0.0
+                dw0[3] = dv0_0_fi
+                dw1[0] = 0.0
+                dw1[1] = 0.0
+                dw1[2] = 0.0
+                dw1[3] = dv0_1_fi
 
                 if dl > 0.0:
                     for s in range(ns):
@@ -534,13 +550,21 @@ if HAS_NUMBA:
 
                         for idx_p in range(4):
                             if idx_p == 0:
-                                da = -h2 * drs_tex; dc = h2 * dc_tex; dd = -h2 * drb_tex
+                                da = -h2 * drs_tex
+                                dc = h2 * dc_tex
+                                dd = -h2 * drb_tex
                             elif idx_p == 1:
-                                da = -h * q2_st * e2; dc = 0.0; dd = 0.0
+                                da = -h * q2_st * e2
+                                dc = 0.0
+                                dd = 0.0
                             elif idx_p == 2:
-                                da = 0.0; dc = 0.0; dd = -h * q2_st
+                                da = 0.0
+                                dc = 0.0
+                                dd = -h * q2_st
                             else:
-                                da = -h2 * drs_fi; dc = h2 * dc_fi; dd = -h2 * drb_fi
+                                da = -h2 * drs_fi
+                                dc = h2 * dc_fi
+                                dd = -h2 * drb_fi
                             dm = 0.5 * (da + dd)
                             ddl = 0.5 * (da - dd)
                             beta = dl_ * ddl + c * dc
@@ -562,13 +586,21 @@ if HAS_NUMBA:
 
                         for idx_p in range(4):
                             if idx_p == 0:
-                                da = -h2 * drs_tex; dc = h2 * dc_tex; dd = -h2 * drb_tex
+                                da = -h2 * drs_tex
+                                dc = h2 * dc_tex
+                                dd = -h2 * drb_tex
                             elif idx_p == 1:
-                                da = -h * q2_st * e2; dc = 0.0; dd = 0.0
+                                da = -h * q2_st * e2
+                                dc = 0.0
+                                dd = 0.0
                             elif idx_p == 2:
-                                da = 0.0; dc = 0.0; dd = -h * q2_st
+                                da = 0.0
+                                dc = 0.0
+                                dd = -h * q2_st
                             else:
-                                da = -h2 * drs_fi; dc = h2 * dc_fi; dd = -h2 * drb_fi
+                                da = -h2 * drs_fi
+                                dc = h2 * dc_fi
+                                dd = -h2 * drb_fi
                             dm = 0.5 * (da + dd)
                             ddl = 0.5 * (da - dd)
                             beta = dl_ * ddl + c * dc
@@ -591,13 +623,21 @@ if HAS_NUMBA:
 
                     for idx_p in range(4):
                         if idx_p == 0:
-                            da = -t_gap * drs_tex; dc = t_gap * dc_tex; dd = -t_gap * drb_tex
+                            da = -t_gap * drs_tex
+                            dc = t_gap * dc_tex
+                            dd = -t_gap * drb_tex
                         elif idx_p == 1:
-                            da = -t_gap * q2m * e2; dc = 0.0; dd = 0.0
+                            da = -t_gap * q2m * e2
+                            dc = 0.0
+                            dd = 0.0
                         elif idx_p == 2:
-                            da = 0.0; dc = 0.0; dd = -t_gap * q2m
+                            da = 0.0
+                            dc = 0.0
+                            dd = -t_gap * q2m
                         else:
-                            da = -t_gap * drs_fi; dc = t_gap * dc_fi; dd = -t_gap * drb_fi
+                            da = -t_gap * drs_fi
+                            dc = t_gap * dc_fi
+                            dd = -t_gap * drb_fi
                         dm = 0.5 * (da + dd)
                         ddl = 0.5 * (da - dd)
                         beta = dl_ * ddl + c * dc
@@ -639,8 +679,19 @@ if HAS_NUMBA:
         out = np.empty((P, J), dtype=np.float64)
         for p in nb.prange(P):
             res = _smex_pgse_signal_nb(
-                params[p, 0], params[p, 1], params[p, 2], params[p, 3],
-                bs, Deltas, deltas, TEs, 0.0, 0.0, eps2, w_gl, n_steps,
+                params[p, 0],
+                params[p, 1],
+                params[p, 2],
+                params[p, 3],
+                bs,
+                Deltas,
+                deltas,
+                TEs,
+                0.0,
+                0.0,
+                eps2,
+                w_gl,
+                n_steps,
             )
             for j in range(J):
                 out[p, j] = res[j]
@@ -648,8 +699,9 @@ if HAS_NUMBA:
 
 
 # --------------------------------------------------------------------------- Public Python API
-def smex_fast_signal(tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R2e=0.0,
-                     n_gl=20, n_steps=0, use_numba=None):
+def smex_fast_signal(
+    tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R2e=0.0, n_gl=20, n_steps=0, use_numba=None
+):
     """Exact accelerated SMEX-2 signal (Numba JIT if available, pure-NumPy fallback otherwise)."""
     is_scalar = np.isscalar(b) and np.isscalar(Delta) and np.isscalar(small_delta)
     bs, Dls, dls = np.broadcast_arrays(
@@ -664,7 +716,9 @@ def smex_fast_signal(tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R
     if TE is None:
         TEs_f = np.ascontiguousarray(Dls_f + dls_f, dtype=np.float64)
     else:
-        TEs_f = np.ascontiguousarray(np.broadcast_to(np.asarray(TE, dtype=np.float64), out_shape).ravel(), dtype=np.float64)
+        TEs_f = np.ascontiguousarray(
+            np.broadcast_to(np.asarray(TE, dtype=np.float64), out_shape).ravel(), dtype=np.float64
+        )
 
     eps, w_gl = _gl_01(n_gl)
     eps2 = np.ascontiguousarray(eps * eps, dtype=np.float64)
@@ -672,13 +726,35 @@ def smex_fast_signal(tex, Di, De, fi, b, Delta, small_delta, TE=None, R2i=0.0, R
 
     if nb_flag:
         S = _smex_pgse_signal_nb(
-            float(tex), float(Di), float(De), float(fi),
-            bs_f, Dls_f, dls_f, TEs_f, float(R2i), float(R2e), eps2, w_gl, int(n_steps),
+            float(tex),
+            float(Di),
+            float(De),
+            float(fi),
+            bs_f,
+            Dls_f,
+            dls_f,
+            TEs_f,
+            float(R2i),
+            float(R2e),
+            eps2,
+            w_gl,
+            int(n_steps),
         )
     else:
         S = _smex_pgse_signal_np(
-            float(tex), float(Di), float(De), float(fi),
-            bs_f, Dls_f, dls_f, TEs_f, float(R2i), float(R2e), eps2, w_gl, int(n_steps),
+            float(tex),
+            float(Di),
+            float(De),
+            float(fi),
+            bs_f,
+            Dls_f,
+            dls_f,
+            TEs_f,
+            float(R2i),
+            float(R2e),
+            eps2,
+            w_gl,
+            int(n_steps),
         )
     return float(S[0]) if is_scalar else S.reshape(out_shape)
 
@@ -702,13 +778,29 @@ def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=2
 
     if nb_flag:
         S, J = _smex_pgse_signal_and_jac_nb(
-            float(tex), float(Di), float(De), float(fi),
-            bs_f, Dls_f, dls_f, eps2, w_gl, int(n_steps),
+            float(tex),
+            float(Di),
+            float(De),
+            float(fi),
+            bs_f,
+            Dls_f,
+            dls_f,
+            eps2,
+            w_gl,
+            int(n_steps),
         )
     else:
         S, J = _smex_pgse_signal_and_jac_np(
-            float(tex), float(Di), float(De), float(fi),
-            bs_f, Dls_f, dls_f, eps2, w_gl, int(n_steps),
+            float(tex),
+            float(Di),
+            float(De),
+            float(fi),
+            bs_f,
+            Dls_f,
+            dls_f,
+            eps2,
+            w_gl,
+            int(n_steps),
         )
     if is_scalar:
         return float(S[0]), J[0]
@@ -740,7 +832,18 @@ def smex_fast_batch(params, b, Delta, small_delta, TE=None, n_gl=20, n_steps=0, 
         res = np.empty((params.shape[0], len(bs_f)), dtype=np.float64)
         for p in range(params.shape[0]):
             res[p] = _smex_pgse_signal_np(
-                params[p, 0], params[p, 1], params[p, 2], params[p, 3],
-                bs_f, Dls_f, dls_f, TEs_f, 0.0, 0.0, eps2, w_gl, int(n_steps),
+                params[p, 0],
+                params[p, 1],
+                params[p, 2],
+                params[p, 3],
+                bs_f,
+                Dls_f,
+                dls_f,
+                TEs_f,
+                0.0,
+                0.0,
+                eps2,
+                w_gl,
+                int(n_steps),
             )
     return res.reshape((params.shape[0],) + out_shape)

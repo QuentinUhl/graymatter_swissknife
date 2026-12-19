@@ -3,7 +3,6 @@ import logging
 import numpy as np
 import scipy.optimize as op
 from tqdm import tqdm
-from joblib import Parallel, delayed
 from ..models.noise.rice_mean import rice_mean
 
 ####################################################################
@@ -11,7 +10,9 @@ from ..models.noise.rice_mean import rice_mean
 ####################################################################
 
 
-def xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, sigma=None):
+def xgboost_powered_nls_loop(
+    xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, sigma=None
+):
     """
     Non-linear least squares algorithm for a single ground truth.
     :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
@@ -38,13 +39,17 @@ def xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nl
         else:
             x_0 = np.asarray(initial_gt[:-1], dtype=float)
             sigma = initial_gt[-1]
-        optim_fun = lambda x: np.sum(np.square(rice_mean(xgboost_model.predict(np.array([x]))[0], sigma) - target_signal))
+        optim_fun = lambda x: np.sum(
+            np.square(rice_mean(xgboost_model.predict(np.array([x]))[0], sigma) - target_signal)
+        )
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', bounds=nls_param_lim, tol=1e-14)
     x_sol = result.x
     return [x_sol, x_0, float(result.fun)]
 
 
-def xgboost_powered_nls_parallel(xgboost_model, signal, N, microstruct_model, nls_param_lim, max_nls_verif=5, initial_gt=None):
+def xgboost_powered_nls_parallel(
+    xgboost_model, signal, N, microstruct_model, nls_param_lim, max_nls_verif=5, initial_gt=None
+):
     """
     Parallelized version of the non-linear least squares algorithm.
 
@@ -70,9 +75,16 @@ def xgboost_powered_nls_parallel(xgboost_model, signal, N, microstruct_model, nl
 
     x_parallel = []
     for irunning in tqdm(range(N)):
-        x_parallel.append(xgboost_powered_nls_loop_verified(
-            xgboost_model, signal[irunning], microstruct_model, xgb_nls_param_lim, initial_gt[irunning], max_nls_verif
-        ))
+        x_parallel.append(
+            xgboost_powered_nls_loop_verified(
+                xgboost_model,
+                signal[irunning],
+                microstruct_model,
+                xgb_nls_param_lim,
+                initial_gt[irunning],
+                max_nls_verif,
+            )
+        )
 
     # NLS_loop_verified is NLS_loop run several times until NLS doesn't output any boundary. Defined below.
     verif_failed_count = 0
@@ -140,7 +152,9 @@ def touch_border(x_sol, nls_param_lim, n_param):
     return False
 
 
-def xgboost_powered_nls_loop_verified(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, max_nls_verif=5):
+def xgboost_powered_nls_loop_verified(
+    xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt=None, max_nls_verif=5
+):
     """
     Verification of each NLS loop max_nls_verif times.
     :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
@@ -152,7 +166,9 @@ def xgboost_powered_nls_loop_verified(xgboost_model, target_signal, microstruct_
     :return: x_0: initial ground truth
     :return: verif_failed: array of booleans indicating if the NLS algorithm has touched the border of the parameter space
     """
-    nls_loop_return = xgboost_powered_nls_loop(xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt)
+    nls_loop_return = xgboost_powered_nls_loop(
+        xgboost_model, target_signal, microstruct_model, nls_param_lim, initial_gt
+    )
     best_x_sol, best_x_0, best_mse = nls_loop_return[0], nls_loop_return[1], nls_loop_return[2]
     x_sol = best_x_sol
     iter_nb = 1

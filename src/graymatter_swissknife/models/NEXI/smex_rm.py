@@ -72,9 +72,7 @@ class SmexRiceMean(MicroStructModel):
                 parameters[:4], acq_parameters
             )
         else:
-            nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(
-                parameters[:4], acq_parameters
-            )
+            nexi_fp_signal_vec, nexi_fp_vec_jac = smex_jacobian_concatenated_from_vector(parameters[:4], acq_parameters)
         _, nexi_fp_rm_vec_jac = rice_mean_and_jacobian(nexi_fp_signal_vec, parameters[4], dnu=nexi_fp_vec_jac)
         return nexi_fp_rm_vec_jac
 

@@ -31,7 +31,9 @@ def test_estimate_model_noiseless():
         equal_nan=True,
     )
     assert np.allclose(np.loadtxt(bval_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.bval'))
-    assert np.allclose(np.loadtxt(delta_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.delta'))
+    assert np.allclose(
+        np.loadtxt(delta_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.delta')
+    )
 
     os.remove(powder_average_filename)
     os.remove(bval_filename)

@@ -14,16 +14,18 @@ def folded_normal_mean(mu, sigma):
         if sigma == 0:
             return mu
         else:
-            return np.sqrt(2 / np.pi) * sigma * np.exp(-0.5 * mu ** 2 / sigma ** 2) + mu * erf(mu / (np.sqrt(2) * sigma))
+            return np.sqrt(2 / np.pi) * sigma * np.exp(-0.5 * mu**2 / sigma**2) + mu * erf(mu / (np.sqrt(2) * sigma))
     # Array case
     nan_sigma = np.where(sigma == 0, np.nan, sigma)
-    fn_mean = np.sqrt(2 / np.pi) * nan_sigma * np.exp(-0.5 * mu ** 2 / nan_sigma ** 2) + mu * erf(mu / (np.sqrt(2) * nan_sigma))
+    fn_mean = np.sqrt(2 / np.pi) * nan_sigma * np.exp(-0.5 * mu**2 / nan_sigma**2) + mu * erf(
+        mu / (np.sqrt(2) * nan_sigma)
+    )
     return np.where(sigma == 0, mu, fn_mean)
 
 
 def folded_normal_mean_and_jacobian(mu, sigma, dmu):
     """
-    Mean/Expectation of the Folded Normal distribution and its Jacobian. 
+    Mean/Expectation of the Folded Normal distribution and its Jacobian.
 
     :param mu: array_like, shape (n_samples, ), mean of the Gaussian distribution
     :param sigma: scalar or array_like with shape (n_samples, ), standard deviation of the Gaussian distribution
@@ -35,7 +37,7 @@ def folded_normal_mean_and_jacobian(mu, sigma, dmu):
             dmu_extended = np.hstack((dmu, np.zeros((dmu.shape[0], 1))))
             return mu, dmu_extended
         else:
-            mufd = np.sqrt(2 / np.pi) * sigma * np.exp(-0.5 * mu ** 2 / sigma ** 2) + mu * erf(mu / (np.sqrt(2) * sigma))
+            mufd = np.sqrt(2 / np.pi) * sigma * np.exp(-0.5 * mu**2 / sigma**2) + mu * erf(mu / (np.sqrt(2) * sigma))
             dmufd_dmu = np.tile((erf(mu / (np.sqrt(2) * sigma)))[:, np.newaxis], dmu.shape[-1]) * dmu
             dmufd_dmu = np.hstack((dmufd_dmu, np.zeros((dmufd_dmu.shape[0], 1))))
             # Uncomment to allow change in sigma (and comment the previous line)
@@ -45,7 +47,9 @@ def folded_normal_mean_and_jacobian(mu, sigma, dmu):
     # Array case
     else:
         nan_sigma = np.where(sigma == 0, np.nan, sigma)
-        fn_mean = np.sqrt(2 / np.pi) * nan_sigma * np.exp(-0.5 * mu ** 2 / nan_sigma ** 2) + mu * erf(mu / (np.sqrt(2) * nan_sigma))
+        fn_mean = np.sqrt(2 / np.pi) * nan_sigma * np.exp(-0.5 * mu**2 / nan_sigma**2) + mu * erf(
+            mu / (np.sqrt(2) * nan_sigma)
+        )
         mufd = np.where(sigma == 0, mu, fn_mean)
         fn_der_mean = erf(mu / (np.sqrt(2) * nan_sigma))
         dmufd_dmu = np.tile(fn_der_mean[:, np.newaxis], dmu.shape[-1]) * dmu

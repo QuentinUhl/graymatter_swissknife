@@ -3,7 +3,6 @@ import pytest
 
 from graymatter_swissknife.models.find_model import find_model
 from graymatter_swissknife.models.NEXI import (
-    Nexi,
     Smex,
     SmexLegacy,
     SmexRiceMean,
@@ -13,7 +12,6 @@ from graymatter_swissknife.models.NEXI.functions import scipy_smex_legacy
 from graymatter_swissknife.models.NEXI.functions.scipy_nexi import nexi_signal
 from graymatter_swissknife.models.NEXI.functions.smex_fast import (
     HAS_NUMBA,
-    smex_fast_batch,
     smex_fast_signal,
     smex_fast_signal_and_jacobian,
 )

@@ -4,12 +4,12 @@ Apache-2.0 license
 Copyright (c) 2023 Quentin Uhl, Ileana O. Jelescu
 smex_signal function is adapted and optimized from the code of Jonas Olesen, jonas@phys.au.dk
 
-Please cite 
+Please cite
 "Diffusion time dependence, power-law scaling, and exchange in gray matter"
 NeuroImage, Volume 251, 118976 (2022).
-https://doi.org/10.1016/j.neuroimage.2022.118976 
+https://doi.org/10.1016/j.neuroimage.2022.118976
 
-as well as my 2024 ISMRM abstract 
+as well as my 2024 ISMRM abstract
 "NEXI for the quantification of human gray matter microstructure on a clinical MRI scanner", Uhl et al.
 """
 
@@ -229,7 +229,7 @@ def reversed_gradient_pulse(S_delta, D, R, small_delta, q, S_shape):
 
 
 def smex_signal_from_vector(param, b, delta, small_delta):
-    """ Computes the signal of the Nexi Wide Pulses model from the microstructure parameters vector x and 
+    """ Computes the signal of the Nexi Wide Pulses model from the microstructure parameters vector x and
     the acquisition parameters b, delta and small_delta. """
     return smex_signal(param[0], param[1], param[2], param[3], b, delta, small_delta)  # [tex, Di, De, f]
 

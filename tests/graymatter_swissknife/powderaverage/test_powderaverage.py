@@ -32,7 +32,9 @@ def test_powder_average():
         equal_nan=True,
     )
     assert np.allclose(np.loadtxt(bval_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.bval'))
-    assert np.allclose(np.loadtxt(delta_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.delta'))
+    assert np.allclose(
+        np.loadtxt(delta_filename), np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.delta')
+    )
     os.remove(powder_average_filename)
     os.remove(bval_filename)
     os.remove(delta_filename)

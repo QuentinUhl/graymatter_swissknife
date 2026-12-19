@@ -1,8 +1,10 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
-from .functions.scipy_sandix import (sandix_signal_from_vector,
-                                                                sandix_jacobian_from_vector,
-                                                                sandix_optimized_mse_jacobian)
+from .functions.scipy_sandix import (
+    sandix_signal_from_vector,
+    sandix_jacobian_from_vector,
+    sandix_optimized_mse_jacobian,
+)
 
 
 class Sandix(MicroStructModel):
@@ -12,7 +14,14 @@ class Sandix(MicroStructModel):
     n_params = 6
     param_names = ["t_ex", "Di", "De", "f", "rs", "fs"]
     classic_limits = np.array([[1, 150], [0.1, 3.5], [0.1, 3.5], [0.05, 0.95], [1, 30], [0.05, 0.5]])
-    grid_search_nb_points = [7, 5, 5, 5, 5, 5]  # Optimal would be [12, 8, 5, 5, 5, 5], but it will depends on how much time your machine takes
+    grid_search_nb_points = [
+        7,
+        5,
+        5,
+        5,
+        5,
+        5,
+    ]  # Optimal would be [12, 8, 5, 5, 5, 5], but it will depends on how much time your machine takes
     has_noise_correction = False
 
     def __init__(self, param_lim=classic_limits):
@@ -49,7 +58,9 @@ class Sandix(MicroStructModel):
     @classmethod
     def get_jacobian(cls, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
-        return sandix_jacobian_from_vector(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta)
+        return sandix_jacobian_from_vector(
+            parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+        )
 
     @classmethod
     def get_hessian(cls, parameters, acq_parameters):
@@ -59,5 +70,11 @@ class Sandix(MicroStructModel):
     @classmethod
     def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
         """Get jacobian of Mean Square Error from single Ground Truth."""
-        return sandix_optimized_mse_jacobian(parameters, acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta, 
-                                             signal_gt, acq_parameters.ndim)
+        return sandix_optimized_mse_jacobian(
+            parameters,
+            acq_parameters.b,
+            acq_parameters.delta,
+            acq_parameters.small_delta,
+            signal_gt,
+            acq_parameters.ndim,
+        )

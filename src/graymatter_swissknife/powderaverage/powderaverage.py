@@ -53,7 +53,7 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
     # Check mask file
     if not os.path.isfile(updated_mask_path):
         compute_powder_average = True
-        
+
     if compute_powder_average:
         # Re-split the image into different diffusion times
         dwi_image_nii = nib.load(dwi_path)
@@ -105,8 +105,8 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
             mask = np.ones(dwi_image.shape[:-1])
         # threshold for the mask (coulb also be 0.33)
         # If you touch it, please change it also in save_parameters.py
-        mask_threshold = 0 
-        # Make sure the mask is the intersection between the original mask 
+        mask_threshold = 0
+        # Make sure the mask is the intersection between the original mask
         # and where the powder averaged image is not NaN
         bool_mask = (mask > mask_threshold) & (~np.any(np.isnan(pa_image), axis=-1))
         # Replace values in pa_image outside of the mask by NaN
@@ -119,7 +119,8 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
             # Warn that the b-values were probably not in ms/µm²:
             warnings.warn(
                 "b-values provided are suspiciously high. Please check that these values were in ms/µm². "
-                "Continuing as if b-values provided were in s/mm²"
+                "Continuing as if b-values provided were in s/mm²",
+                stacklevel=2,
             )
             logging.info("Continuing as if b-values provided were in s/mm²")
             pa_b = np.divide(pa_b, 1000)
@@ -153,9 +154,11 @@ def powder_average(dwi_path, bvals_path, delta_path, mask_path, out_path, debug=
         np.savetxt(updated_delta_path, pa_delta_no_b0, fmt='%1.3f')
 
         logging.info("Powder average finished !")
-    
+
     else:
-        logging.info("Powder average already computed, skipping this step. If you want to recompute it, please delete the existing files.")
+        logging.info(
+            "Powder average already computed, skipping this step. If you want to recompute it, please delete the existing files."
+        )
 
     return powder_average_filename, updated_bvals_path, updated_delta_path, updated_mask_path
 
@@ -183,7 +186,6 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
 
     # Check if the normalized sigma file is already present
     if not os.path.isfile(normalized_sigma_filename):
-
         dwi_nii = nib.load(dwi_path)
         noisemap_nii = nib.load(lowb_noisemap_path)
         bval = np.loadtxt(bvals_path)
@@ -213,8 +215,9 @@ def normalize_sigma(dwi_path, lowb_noisemap_path, bvals_path, out_path):
         logging.info("Normalized sigma map saved !")
 
     else:
-
-        logging.info("Normalized sigma map already computed, skipping this step. If you want to recompute it, please delete the existing file.")
+        logging.info(
+            "Normalized sigma map already computed, skipping this step. If you want to recompute it, please delete the existing file."
+        )
 
     return normalized_sigma_filename
 
@@ -224,7 +227,7 @@ def save_data_as_npz(
     bvals_path,
     delta_path,
     updated_mask_path,
-    out_path, 
+    out_path,
     normalized_sigma_filename=None,
     small_delta=None,
     debug=False,
@@ -288,7 +291,7 @@ def save_data_as_npz(
             b=bval,
             delta=deltaval,
             small_delta=small_delta,
-            mask=mask
+            mask=mask,
         )
     else:
         np.savez_compressed(
@@ -297,6 +300,6 @@ def save_data_as_npz(
             b=bval,
             delta=deltaval,
             small_delta=small_delta,
-            mask=mask
+            mask=mask,
         )
     return powder_average_signal_npz_filename

@@ -1,8 +1,7 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .sandix import Sandix
-from .functions.scipy_sandix import (sandix_signal_from_vector, sandix_jacobian_from_vector,
-                                                                sandix_concatenated_from_vector, broad7)
+from .functions.scipy_sandix import sandix_signal_from_vector, sandix_concatenated_from_vector, broad7
 from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
 
 
@@ -13,7 +12,14 @@ class SandixRiceMean(MicroStructModel):
     n_params = 7
     param_names = ["t_ex", "Di", "De", "f", "rs", "fs", "sigma"]
     classic_limits = np.array([[1, 150], [0.1, 3.5], [0.1, 3.5], [0.05, 0.95], [1, 30], [0.05, 0.5], [0, 100]])
-    grid_search_nb_points = [7, 5, 5, 5, 5, 5]  # Optimal would be [12, 8, 5, 5, 5, 5], but it will depends on how much time your machine takes
+    grid_search_nb_points = [
+        7,
+        5,
+        5,
+        5,
+        5,
+        5,
+    ]  # Optimal would be [12, 8, 5, 5, 5, 5], but it will depends on how much time your machine takes
     has_noise_correction = True
     non_corrected_model = Sandix()
 
@@ -46,15 +52,19 @@ class SandixRiceMean(MicroStructModel):
     @classmethod
     def get_signal(cls, parameters, acq_parameters):
         """Get signal from single Ground Truth."""
-        return rice_mean(sandix_signal_from_vector(parameters[:-1],
-                                                   acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta),
-                         parameters[-1])
+        return rice_mean(
+            sandix_signal_from_vector(
+                parameters[:-1], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+            ),
+            parameters[-1],
+        )
 
     @classmethod
     def get_jacobian(cls, parameters, acq_parameters):
         """Get jacobian from single Ground Truth."""
-        concatenated = sandix_concatenated_from_vector(parameters[:-1], acq_parameters.b, acq_parameters.delta,
-                                                       acq_parameters.small_delta)
+        concatenated = sandix_concatenated_from_vector(
+            parameters[:-1], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+        )
         signal, jacobian = concatenated[..., 0], concatenated[..., 1:]
         # Turn last parameter jacobian to 0 to avoid updates
         _, sandix_rm_vec_jac = rice_mean_and_jacobian(signal, parameters[-1], dnu=jacobian)
@@ -69,8 +79,9 @@ class SandixRiceMean(MicroStructModel):
     @classmethod
     def get_mse_jacobian(cls, parameters, acq_parameters, signal_gt):
         """Get signal from single Ground Truth."""
-        concatenated = sandix_concatenated_from_vector(parameters[:-1], acq_parameters.b, acq_parameters.delta,
-                                                       acq_parameters.small_delta)
+        concatenated = sandix_concatenated_from_vector(
+            parameters[:-1], acq_parameters.b, acq_parameters.delta, acq_parameters.small_delta
+        )
         signal, jacobian = concatenated[..., 0], concatenated[..., 1:]
         sandix_rm_signal_vec, sandix_rm_vec_jac = rice_mean_and_jacobian(signal, parameters[-1], dnu=jacobian)
         if acq_parameters.ndim == 1:

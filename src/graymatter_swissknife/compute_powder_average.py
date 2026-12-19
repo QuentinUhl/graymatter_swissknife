@@ -71,6 +71,12 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # estimate_nexi(**vars(parser.parse_args()))
-    compute_powder_average(dwi_path=args.dwi_path, bvals_path=args.bvals_path, delta_path=args.delta_path, 
-                           lowb_noisemap_path=args.lowb_noisemap_path, out_path=args.out_path,
-                           mask_path=args.mask_path, debug=args.debug)
+    compute_powder_average(
+        dwi_path=args.dwi_path,
+        bvals_path=args.bvals_path,
+        delta_path=args.delta_path,
+        lowb_noisemap_path=args.lowb_noisemap_path,
+        out_path=args.out_path,
+        mask_path=args.mask_path,
+        debug=args.debug,
+    )

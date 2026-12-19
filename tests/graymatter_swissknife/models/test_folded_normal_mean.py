@@ -7,7 +7,10 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 # Append the project root to sys.path
 sys.path.append(project_root)
 
-from src.graymatter_swissknife.models.noise.folded_normal_mean import folded_normal_mean, folded_normal_mean_and_jacobian
+from src.graymatter_swissknife.models.noise.folded_normal_mean import (
+    folded_normal_mean,
+    folded_normal_mean_and_jacobian,
+)
 
 
 def test_folded_normal_mean():
@@ -23,7 +26,7 @@ def test_folded_normal_mean():
     sigma = np.array([0.2, 0, 0.3, 0])
 
     result = folded_normal_mean(nu, sigma)
-    expected_result = np.array([0.80000286, 0.5       , 0.34998928, 0.        ])
+    expected_result = np.array([0.80000286, 0.5, 0.34998928, 0.0])
 
     assert np.allclose(result, expected_result)
 
@@ -51,7 +54,7 @@ def test_folded_normal_mean_and_jacobian():
     result_mu, result_dmu_dnu = folded_normal_mean_and_jacobian(nu, sigma, dnu)
     expected_mu = np.array([0.80000286, 0.50080165, 0.31172272, 0.15957691])
     expected_dmu_dnu = np.array(
-        [[0.99993666, 1.99987332, 0.0], [0.98758067, 1.97516134, 0.0], [0.8663856 , 1.73277119, 0.0], [0.0, 0.0, 0.0]]
+        [[0.99993666, 1.99987332, 0.0], [0.98758067, 1.97516134, 0.0], [0.8663856, 1.73277119, 0.0], [0.0, 0.0, 0.0]]
     )
 
     assert np.allclose(result_mu, expected_mu)

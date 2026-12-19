@@ -4,7 +4,7 @@ Apache-2.0 license
 Copyright (c) 2023 Quentin Uhl, Ileana O. Jelescu
 sandi_signal function is adapted and optimized from the code of Marco Palombo, PalomboM@cardiff.ac.uk
 
-Please cite 
+Please cite
 "SANDI: A compartment-based model for non-invasive apparent soma and neurite imaging by diffusion MRI"
 NeuroImage, Volume 215, 116835 (2020).
 https://doi.org/10.1016/j.neuroimage.2020.116835
@@ -16,15 +16,23 @@ from ....models.struct_functions.scipy_sphere import sphere_murdaycotts, sphere_
 
 
 def neurite_signal(Di, b):
-    #return np.sqrt(np.pi / (4 * b * Di))*scipy.special.erf(np.sqrt(b * Di))
-    return(np.divide(np.sqrt(np.pi)*scipy.special.erf(np.sqrt(b*Di)), np.sqrt(4*b*Di), out=np.ones_like(b).astype(float), where=Di*b!=0))
+    # return np.sqrt(np.pi / (4 * b * Di))*scipy.special.erf(np.sqrt(b * Di))
+    return np.divide(
+        np.sqrt(np.pi) * scipy.special.erf(np.sqrt(b * Di)),
+        np.sqrt(4 * b * Di),
+        out=np.ones_like(b).astype(float),
+        where=Di * b != 0,
+    )
 
 
 def neurite_jacobian(Di, b):
     # return(np.exp(-b*Di)/(2*Di) - 1/4*np.sqrt(np.pi/(b*Di))/Di*scipy.special.erf(np.sqrt(b*Di)))
     return np.divide(np.exp(-b * Di), 2 * Di, out=np.zeros_like(b).astype(float), where=Di * b != 0) - np.divide(
-        1 / 4 * np.sqrt(np.pi) * scipy.special.erf(np.sqrt(b * Di)), np.sqrt(b * Di) * Di,
-        out=np.zeros_like(b).astype(float), where=Di * b != 0)
+        1 / 4 * np.sqrt(np.pi) * scipy.special.erf(np.sqrt(b * Di)),
+        np.sqrt(b * Di) * Di,
+        out=np.zeros_like(b).astype(float),
+        where=Di * b != 0,
+    )
 
 
 def extracellular_signal(De, b):
@@ -32,7 +40,7 @@ def extracellular_signal(De, b):
 
 
 def extracellular_jacobian(De, b):
-    return -b*np.exp(-b * De)
+    return -b * np.exp(-b * De)
 
 
 #######################################################################################################################
@@ -65,11 +73,16 @@ def sandi_jacobian(Di, De, f, rs, fs, b, delta, small_delta):
     s_neurite_jac = neurite_jacobian(Di, b)
     s_extracellular_jac = extracellular_jacobian(De, b)
     signal = f * (fs * s_sphere + (1 - fs) * s_neurite) + (1 - f) * s_extracellular
-    jacobian = np.stack([f * (1 - fs) * s_neurite_jac,
-                         (1 - f) * s_extracellular_jac,
-                         fs * s_sphere + (1 - fs) * s_neurite - s_extracellular,
-                         f * fs * s_sphere_jac,
-                         f * (s_sphere - s_neurite)], axis=-1)
+    jacobian = np.stack(
+        [
+            f * (1 - fs) * s_neurite_jac,
+            (1 - f) * s_extracellular_jac,
+            fs * s_sphere + (1 - fs) * s_neurite - s_extracellular,
+            f * fs * s_sphere_jac,
+            f * (s_sphere - s_neurite),
+        ],
+        axis=-1,
+    )
     return signal, jacobian
 
 

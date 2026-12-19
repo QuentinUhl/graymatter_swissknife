@@ -1,5 +1,6 @@
 from abc import ABC
 
+
 class MicroStructModel(ABC):
     """Microstructure model."""
 
