@@ -5,7 +5,9 @@
 [![GitHub](https://img.shields.io/github/license/QuentinUhl/graymatter_swissknife)](#)
 [![GitHub top language](https://img.shields.io/github/languages/top/QuentinUhl/graymatter_swissknife?color=lightgray)](#)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/graymatter_swissknife.svg)](https://pypi.org/project/graymatter_swissknife)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![CI](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml/badge.svg)](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-teal.svg)](https://quentinuhl.github.io/graymatter_swissknife/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 -----
 
@@ -158,14 +160,22 @@ Marco Palombo, Andrada Ianus, Michele Guerreri, Daniel Nunes, Daniel C. Alexande
 ###  Soma And Neurite Density Imaging with eXchange ($SANDIX$)
 Jonas L. Olesen, Leif Østergaard, Noam Shemesh, Sune N. Jespersen, [Diffusion time dependence, power-law scaling, and exchange in gray matter](https://doi.org/10.1016/j.neuroimage.2022.118976), NeuroImage, 2022.
 
-## Development & Code Quality
+## Development & Documentation
 
-Install the development tooling (`pre-commit`, `ruff`, `mypy`, `pytest`) and activate git hooks:
+Full documentation (models, units, optimizers, API reference, and migration guide) is published at **[quentinuhl.github.io/graymatter_swissknife](https://quentinuhl.github.io/graymatter_swissknife/)**.
+
+Install development and documentation tooling (`pre-commit`, `ruff`, `mypy`, `pytest`, `mkdocs-material`) and activate git hooks:
 
 ```console
-pip install -e ".[fast,dev]"
-pre-commit install
-pre-commit run --all-files
+uv sync --all-extras
+uv run pre-commit install
+uv run pre-commit run --all-files
+```
+
+Preview the documentation locally:
+
+```console
+uv run mkdocs serve
 ```
 
 ## License

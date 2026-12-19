@@ -1,0 +1,93 @@
+# Gray Matter Swiss Knife
+
+**Gray Matter Swiss Knife** (`graymatter_swissknife`) is a Python toolbox for estimating gray matter microstructure models from multi-diffusion-time, multi-shell diffusion MRI (PGSE) data.
+
+It provides end-to-end powder averaging, Rician noise-floor correction, grid-search initialization, Non-Linear Least Squares (`L-BFGS-B`, `TRF`, projected `LM`), and optional XGBoost acceleration for:
+
+- **NEXI** (Neurite Exchange Imaging — narrow-pulse approximation)
+- **SMEX** (Standard Model with Exchange — finite gradient pulses, powered by the fast exact v2.0.0 solver)
+- **SANDI** (Soma And Neurite Density Imaging)
+- **SANDIX** (Soma And Neurite Density Imaging with eXchange)
+
+!!! info "What's new in v2.0.0"
+    - **Fast & exact `SMEX` solver** (default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`): detailed-balance Pulse-1 symmetrization + 4th-order Commutator-Free Magnus (`CF4:2`) + exact analytical Fréchet Jacobian (**~30–50× faster in NumPy**, **~150–270× faster with optional `numba`**).
+    - **Reproducible legacy backend**: the pre-v2.0.0 SciPy `SMEX` solver remains available via `model_name="SmexLegacy"` (or `Smex(backend="legacy")`), and exact historical releases are frozen at git tag **`v1.4.3`**.
+    - **Optional NLS optimizers**: `nls_optimizer="l-bfgs-b"` (default), `"trf"` (Trust-Region Reflective), and `"lm"` (projected Levenberg–Marquardt).
+    - **Removal of `GEM`**: see [Models — Removal of GEM](models.md#removal-of-gem-in-v200) and [Changelog & Migration](changelog.md).
+
+## Installation
+
+Requires **Python ≥ 3.11**.
+
+=== "Recommended (with Numba JIT)"
+
+    ```bash
+    pip install "graymatter_swissknife[fast]"
+    ```
+
+    Installs `numba` for maximum throughput on finite-pulse `SMEX` and `SANDIX` (~150–270× faster than legacy `SMEX`).
+
+=== "Standard (pure NumPy / SciPy)"
+
+    ```bash
+    pip install graymatter_swissknife
+    ```
+
+    Runs without `numba` using a mathematically identical vectorized NumPy backend (~30–50× faster than legacy `SMEX`).
+
+=== "Development (with uv)"
+
+    ```bash
+    git clone https://github.com/QuentinUhl/graymatter_swissknife.git
+    cd graymatter_swissknife
+    uv sync --all-extras
+    uv run pre-commit install
+    ```
+
+## Quickstart
+
+=== "Python"
+
+    ```python
+    from graymatter_swissknife import estimate_model
+
+    estimate_model(
+        model_name="Smex",
+        dwi_path="sub-01_dwi.nii.gz",
+        bvals_path="sub-01_dwi.bval",       # in ms/µm²
+        delta_path="sub-01_dwi.delta",      # Δ in ms
+        small_delta=10.0,                   # δ in ms (None for NEXI narrow-pulse)
+        lowb_noisemap_path="sub-01_lowb_sigma.nii.gz",
+        out_path="derivatives/smex_out",
+        mask_path="sub-01_gm_mask.nii.gz",
+        nls_optimizer="trf",                # 'l-bfgs-b' (default), 'trf', or 'lm'
+        compute_error=True,
+        n_cores=-1,
+    )
+    ```
+
+=== "CLI"
+
+    ```bash
+    python -m graymatter_swissknife.estimate_model \
+        Smex \
+        sub-01_dwi.nii.gz \
+        sub-01_dwi.bval \
+        sub-01_dwi.delta \
+        sub-01_lowb_sigma.nii.gz \
+        derivatives/smex_out \
+        --small_delta 10.0 \
+        --mask_path sub-01_gm_mask.nii.gz \
+        --nls_optimizer trf
+    ```
+
+## Citations
+
+If you use `graymatter_swissknife` in your research, please cite:
+
+- **Package & Clinical NEXI**: Quentin Uhl, Tommaso Pavan, Thorsten Feiweier, Gian Franco Piredda, and Ileana O. Jelescu, *Human gray matter microstructure mapped using neurite exchange imaging (NEXI) on a clinical scanner*, Imaging Neuroscience, 2025. [doi:10.1162/IMAG.a.32](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.32/130941/Human-gray-matter-microstructure-mapped-using)
+- **NEXI on Connectom (300 mT/m)**: Quentin Uhl, Tommaso Pavan, Malwina Molendowska, Derek K. Jones, Marco Palombo, and Ileana O. Jelescu, *Quantifying human gray matter microstructure using Neurite Exchange Imaging (NEXI) and 300 mT/m gradients*, Imaging Neuroscience, 2024. [doi:10.1162/imag_a_00104](https://direct.mit.edu/imag/article/doi/10.1162/imag_a_00104/119673/Quantifying-human-gray-matter-microstructure-using)
+- **Original model papers**:
+    - **NEXI**: Jelescu et al., *NeuroImage*, 2022. [doi:10.1016/j.neuroimage.2022.119125](https://www.sciencedirect.com/science/article/pii/S1053811922003986)
+    - **SMEX / SANDIX**: Olesen et al., *NeuroImage*, 2022. [doi:10.1016/j.neuroimage.2022.118976](https://doi.org/10.1016/j.neuroimage.2022.118976)
+    - **SANDI**: Palombo et al., *NeuroImage*, 2020. [doi:10.1016/j.neuroimage.2020.116835](https://doi.org/10.1016/j.neuroimage.2020.116835)

@@ -1,0 +1,42 @@
+# Changelog & Migration Guide
+
+## v2.0.0
+
+### Highlights
+
+- **Fast exact `SMEX` solver (now default)**:
+    - Detailed-balance Pulse-1 symmetrization + 4th-order Commutator-Free Magnus (`CF4:2`) integration + exact analytical Fréchet Jacobian in `smex_fast.py`.
+    - ~30–50× faster in pure NumPy and ~150–270× faster with optional `numba` (`pip install "graymatter_swissknife[fast]"`).
+    - Automatically accelerates and fixes Jacobian accuracy for `Smex`, `SmexRiceMean`, `Sandix`, and `SandixRiceMean`.
+- **Legacy `SMEX` preserved**:
+    - Original pre-v2.0.0 SciPy implementation moved to `scipy_smex_legacy.py` and exposed as `SmexLegacy`, `SmexRiceMeanLegacy`, and `Smex(backend="legacy")`.
+- **Optional NLS optimizers**:
+    - Added `nls_optimizer` argument (`'l-bfgs-b'` default, `'trf'`, `'lm'`) across `estimate_model`, `estimate_model_noiseless`, and `estimate_model_preinitialized`.
+    - Border-touch restarts now keep the lowest-MSE solution.
+- **Removal of `GEM`**:
+    - `Gem` and `GemRiceMean` have been removed because the previous exchanging-sphere approximation is inaccurate outside narrow regimes. Requesting `find_model("Gem")` raises an informative `ValueError`.
+- **Packaging, CI & Code Quality**:
+    - Requires Python `>= 3.11`; runtime dependencies declared under `[project.dependencies]`; optional extras `[fast]`, `[dev]`, and `[docs]`.
+    - Added `pre-commit` (`v6.0.0`), `ruff` (`v0.17.8`), `mypy` (`v2.5.0`), MkDocs Material documentation, and GitHub Actions CI/Docs workflows.
+
+### Important Bug Fixes in v2.0.0
+
+- **`SandixRiceMean.constr_on_diffusivities`**: fixed copy-pasted indices `(0, 1)` $\to$ `(1, 2)` so $D_i \ge D_e$ is enforced instead of swapping $t_{\text{ex}}$ and $D_i$.
+- **`recompute_estimated_signal`**: fixed `AcquisitionParameters` attribute access, noiseless execution (no `normalized_sigma.nii.gz` required), mask indexing, and `XGBoost` + `compute_error=True` on Rician models.
+- **`estimate_model_preinitialized`**: fixed `parameter_names.lower()` crash on `list`, handling of `sigma` in full/partial preinitialization, and mask consistency.
+- **`scipy_sphere` & `scipy_cylinder`**: replaced `np.max(ndim1, ndim2)` with `max(...)` so array-valued `small_delta` works without `AxisError`.
+- **`scipy_sandi`**: fixed 2D protocol Jacobian transpose (`np.stack(..., axis=-1)`).
+- **`scipy_nexi_dot`**: fixed `IndexError` in `nexi_dot_jacobian` at `tex == 0`.
+- **Immutability of `classic_limits`**: every model copies `param_lim` on instantiation so `adjust_parameter_limits` / `fixed_parameters` never mutate class defaults.
+- **CLI & security**: added missing `model_name` positional argument and proper boolean parsing to CLI entry points; replaced `eval()` in `find_model` with an explicit `_MODEL_REGISTRY` dictionary.
+
+### Migrating from v1.4.3 to v2.0.0
+
+1. **Standard `NEXI`, `SMEX`, `SANDI`, `SANDIX` calls**: no API changes required — existing `estimate_model(...)` calls continue to work with `L-BFGS-B` as default, while `SMEX` and `SANDIX` become dramatically faster and numerically cleaner.
+2. **Exact reproduction of pre-v2.0.0 `SMEX` runs**:
+    - Use `model_name="SmexLegacy"` in v2.0.0, **or**
+    - Pin the exact published snapshot via git tag **`v1.4.3`**:
+      ```bash
+      pip install "git+https://github.com/QuentinUhl/graymatter_swissknife.git@v1.4.3"
+      ```
+3. **If you used `GEM`**: checkout tag `v1.4.3` for historical comparisons, or use `Smex` / `Sandix` in `v2.0.0`.
