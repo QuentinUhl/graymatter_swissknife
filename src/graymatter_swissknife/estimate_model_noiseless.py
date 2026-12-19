@@ -14,7 +14,7 @@ def estimate_model_noiseless(model_name, dwi_path, bvals_path, delta_path, small
                              mask_path=None, 
                              fixed_parameters=None, adjust_parameter_limits=None, 
                              save_nls_initialization=False,
-                             optimization_method='NLS', xgboost_model_path=None, retrain_xgboost=False,
+                             optimization_method='NLS', nls_optimizer='l-bfgs-b', xgboost_model_path=None, retrain_xgboost=False,
                              n_cores=-1, 
                              compute_error=True, 
                              force_cpu=False, debug=False):
@@ -157,7 +157,8 @@ def estimate_model_noiseless(model_name, dwi_path, bvals_path, delta_path, small
             nls_param_lim=parameter_limits,
             max_nls_verif=max_nls_verif,
             initial_gt=initial_gt,
-            n_cores=n_cores
+            n_cores=n_cores,
+            optimizer=nls_optimizer,
         )
     
     ##########################################################################
@@ -282,6 +283,7 @@ if __name__ == '__main__':
     parser.add_argument('--adjust_parameter_limits', help='tuple of adjusted parameter limits', required=False, default=None)
     parser.add_argument('--save_nls_initialization', help='boolean to save the Non-Linear Least Square initialization', required=False, default=False)
     parser.add_argument('--optimization_method', help='optimization method to use', required=False, default='NLS')
+    parser.add_argument('--nls_optimizer', help="NLS optimizer backend ('l-bfgs-b', 'trf', or 'lm')", required=False, default='l-bfgs-b')
     parser.add_argument('--xgboost_model_path', help='path to the XGBoost model file', required=False, default=None)
     parser.add_argument('--retrain_xgboost', help='retrain the XGBoost model', required=False, action='store_true')
     parser.add_argument('--n_cores', help='number of cores to use for the parallelization', required=False, type=int, default=-1)
@@ -295,7 +297,7 @@ if __name__ == '__main__':
                              small_delta=args.small_delta, out_path=args.out_path, mask_path=args.mask_path, 
                              fixed_parameters=args.fixed_parameters, adjust_parameter_limits=args.adjust_parameter_limits, 
                              save_nls_initialization=args.save_nls_initialization,
-                             optimization_method=args.optimization_method, 
+                             optimization_method=args.optimization_method, nls_optimizer=args.nls_optimizer, 
                              xgboost_model_path=args.xgboost_model_path, retrain_xgboost=args.retrain_xgboost,
                              n_cores=args.n_cores, 
                              compute_error=args.compute_error,

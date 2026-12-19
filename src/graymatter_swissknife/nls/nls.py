@@ -1,16 +1,201 @@
-# Implementation of Non-linear Least Squares
+# Implementation of Non-linear Least Squares (L-BFGS-B default, optional TRF and projected LM)
 import logging
 import numpy as np
 import scipy.optimize as op
 from tqdm import tqdm
 from joblib import Parallel, delayed
 
+SUPPORTED_OPTIMIZERS = ("l-bfgs-b", "trf", "lm")
+
+
+def _normalize_optimizer(optimizer):
+    opt = "l-bfgs-b" if optimizer is None else str(optimizer).strip().lower()
+    if opt == "lbfgsb":
+        opt = "l-bfgs-b"
+    if opt not in SUPPORTED_OPTIMIZERS:
+        raise ValueError(
+            f"Unsupported NLS optimizer '{optimizer}'. Expected one of {SUPPORTED_OPTIMIZERS}."
+        )
+    return opt
+
+
+def _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt):
+    n_params = microstruct_model.n_params
+    if initial_gt is not None:
+        x_0 = np.array(initial_gt, dtype=float, copy=True)
+    else:
+        x_0 = np.empty((n_params,), dtype=float)
+        for ind_p in range(n_params):
+            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
+        for constraint in microstruct_model.constraints:
+            x_0 = constraint(x_0)
+
+    if np.any(np.isnan(x_0)) | np.any(np.isinf(x_0)):
+        x_0 = np.empty((n_params,), dtype=float)
+        for ind_p in range(n_params):
+            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
+        for constraint in microstruct_model.constraints:
+            x_0 = constraint(x_0)
+    return x_0
+
+
+def _split_free_fixed(microstruct_model, nls_param_lim, x_0):
+    """Split parameters into free vs fixed (fixed when lb >= ub or sigma in noise-corrected models)."""
+    n_params = microstruct_model.n_params
+    free_idx, fixed_idx, fixed_vals = [], [], []
+    has_nc = bool(getattr(microstruct_model, "has_noise_correction", False))
+    for p in range(n_params):
+        is_sigma = has_nc and (p == n_params - 1)
+        is_fixed = nls_param_lim[p][0] >= nls_param_lim[p][1]
+        if is_sigma or is_fixed:
+            fixed_idx.append(p)
+            fixed_vals.append(float(x_0[p]) if is_sigma else float(nls_param_lim[p][0]))
+        else:
+            free_idx.append(p)
+    return (
+        np.array(free_idx, dtype=int),
+        np.array(fixed_idx, dtype=int),
+        np.array(fixed_vals, dtype=float),
+    )
+
+
+def _solve_trf(target_signal, microstruct_model, acq_param, nls_param_lim, x_0):
+    """Bounded Trust-Region Reflective (TRF) non-linear least squares."""
+    n_params = microstruct_model.n_params
+    free_idx, fixed_idx, fixed_vals = _split_free_fixed(microstruct_model, nls_param_lim, x_0)
+    if len(free_idx) == 0:
+        return x_0.copy()
+
+    lb = np.array([nls_param_lim[p][0] for p in free_idx], dtype=float)
+    ub = np.array([nls_param_lim[p][1] for p in free_idx], dtype=float)
+    x0_free = np.clip(x_0[free_idx], lb, ub)
+
+    def _assemble(xf):
+        x_full = np.empty(n_params, dtype=float)
+        x_full[free_idx] = xf
+        x_full[fixed_idx] = fixed_vals
+        return x_full
+
+    def res_fun(xf):
+        pred = microstruct_model.get_signal(_assemble(xf), acq_param)
+        r = (pred - target_signal).ravel()
+        if not np.all(np.isfinite(r)):
+            r = np.nan_to_num(r, nan=1e3, posinf=1e3, neginf=-1e3)
+        return r
+
+    jac_fun = "2-point"
+    if hasattr(microstruct_model, "get_jacobian"):
+        # Verify get_jacobian actually returns an array (some models return None)
+        test_j = microstruct_model.get_jacobian(_assemble(x0_free), acq_param)
+        if test_j is not None:
+            def jac_fun(xf):
+                j = microstruct_model.get_jacobian(_assemble(xf), acq_param)
+                jf = j.reshape(-1, n_params)[:, free_idx]
+                if not np.all(np.isfinite(jf)):
+                    jf = np.nan_to_num(jf, nan=0.0, posinf=1e3, neginf=-1e3)
+                return jf
+
+    result = op.least_squares(
+        fun=res_fun,
+        x0=x0_free,
+        jac=jac_fun,
+        bounds=(lb, ub),
+        method="trf",
+        ftol=1e-10,
+        xtol=1e-10,
+        gtol=1e-10,
+        max_nfev=150,
+    )
+    return _assemble(result.x)
+
+
+def _solve_projected_lm(target_signal, microstruct_model, acq_param, nls_param_lim, x_0, max_iter=50):
+    """Projected Levenberg-Marquardt (Gauss-Newton) respecting box bounds and fixed parameters."""
+    n_params = microstruct_model.n_params
+    free_idx, fixed_idx, fixed_vals = _split_free_fixed(microstruct_model, nls_param_lim, x_0)
+    if len(free_idx) == 0:
+        return x_0.copy()
+
+    lb = np.array([nls_param_lim[p][0] for p in free_idx], dtype=float)
+    ub = np.array([nls_param_lim[p][1] for p in free_idx], dtype=float)
+    xf = np.clip(x_0[free_idx], lb, ub)
+    nf = len(free_idx)
+
+    def _assemble(xv):
+        x_full = np.empty(n_params, dtype=float)
+        x_full[free_idx] = xv
+        x_full[fixed_idx] = fixed_vals
+        return x_full
+
+    def _resid(xv):
+        pred = microstruct_model.get_signal(_assemble(xv), acq_param)
+        return np.nan_to_num((pred - target_signal).ravel(), nan=1e3, posinf=1e3, neginf=-1e3)
+
+    use_analytic_jac = (
+        hasattr(microstruct_model, "get_jacobian")
+        and microstruct_model.get_jacobian(_assemble(xf), acq_param) is not None
+    )
+
+    def _jac(xv):
+        if use_analytic_jac:
+            j = microstruct_model.get_jacobian(_assemble(xv), acq_param).reshape(-1, n_params)[:, free_idx]
+            return np.nan_to_num(j, nan=0.0, posinf=1e3, neginf=-1e3)
+        r0 = _resid(xv)
+        J = np.empty((len(r0), nf), dtype=float)
+        for k in range(nf):
+            h = max(1e-6, 1e-5 * abs(xv[k]))
+            xp = xv.copy()
+            xm = xv.copy()
+            xp[k] = min(ub[k], xv[k] + h)
+            xm[k] = max(lb[k], xv[k] - h)
+            denom = xp[k] - xm[k]
+            J[:, k] = (_resid(xp) - _resid(xm)) / denom if denom > 1e-12 else 0.0
+        return J
+
+    r = _resid(xf)
+    cost = float(np.dot(r, r))
+    J = _jac(xf)
+    lam = 1e-3
+
+    for _ in range(max_iter):
+        JTJ = J.T @ J
+        g = -(J.T @ r)
+        diag = np.maximum(np.diag(JTJ), 1e-6)
+        accepted = False
+        for _ in range(8):
+            A = JTJ + lam * np.diag(diag)
+            try:
+                step = np.linalg.solve(A, g)
+            except np.linalg.LinAlgError:
+                lam *= 10.0
+                continue
+            xf_try = np.clip(xf + step, lb, ub)
+            if np.max(np.abs(xf_try - xf) / (1.0 + np.abs(xf))) < 1e-10:
+                return _assemble(xf)
+            r_try = _resid(xf_try)
+            c_try = float(np.dot(r_try, r_try))
+            if c_try < cost:
+                dc = cost - c_try
+                xf, r, cost = xf_try, r_try, c_try
+                J = _jac(xf)
+                lam = max(lam * 0.3, 1e-9)
+                accepted = True
+                if dc <= 1e-12 * (cost + 1e-12):
+                    return _assemble(xf)
+                break
+            lam = min(lam * 5.0, 1e8)
+        if not accepted:
+            break
+
+    return _assemble(xf)
+
+
 ####################################################################
 # Parallelized NLS
 ####################################################################
 
 
-def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=None):
+def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=None, optimizer='l-bfgs-b'):
     """
     Non-linear least squares algorithm for a single ground truth.
     :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
@@ -18,36 +203,25 @@ def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial
     :param acq_param: acquisition parameters
     :param nls_param_lim: bounds for the estimation in the non-linear least squares algorithm
     :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
+    :param optimizer: optimization backend: 'l-bfgs-b' (default), 'trf' (Trust-Region Reflective),
+        or 'lm' (projected Levenberg-Marquardt).
     :return: x_sol: estimated ground truth
     :return: x_0: initial ground truth
     """
-    # Initial solution
-    if not (initial_gt is None):
-        x_0 = initial_gt
-    else:
-        x_0 = np.empty((microstruct_model.n_params,))
-        for ind_p in range(microstruct_model.n_params):
-            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
-        for constraint in microstruct_model.constraints:
-            x_0 = constraint(x_0)
-    
-    # Check if the initial solution is valid, otherwise generate a new random one
-    if np.any(np.isnan(x_0)) | np.any(np.isinf(x_0)):
-        x_0 = np.empty((microstruct_model.n_params,))
-        for ind_p in range(microstruct_model.n_params):
-            x_0[ind_p] = np.random.uniform(nls_param_lim[ind_p][0], nls_param_lim[ind_p][1])
-        for constraint in microstruct_model.constraints:
-            x_0 = constraint(x_0)
+    opt = _normalize_optimizer(optimizer)
+    x_0 = _prepare_initial_point(microstruct_model, nls_param_lim, initial_gt)
 
-    # Function to optimize
+    if opt == "trf":
+        x_sol = _solve_trf(target_signal, microstruct_model, acq_param, nls_param_lim, x_0)
+        return [x_sol, x_0]
+    if opt == "lm":
+        x_sol = _solve_projected_lm(target_signal, microstruct_model, acq_param, nls_param_lim, x_0)
+        return [x_sol, x_0]
+
+    # Default: L-BFGS-B
     optim_fun = lambda x: np.sum(np.square(microstruct_model.get_signal(x, acq_param) - target_signal))
 
-    # Hessian of this function
-    # fun_hess = lambda x: optim_fun_hess(x, acq_param, Y, acq_dimension)
-
-    # Optimisation function
     if hasattr(microstruct_model, 'get_mse_jacobian'):
-        # Jacobian of the Mean Square Error
         fun_jac = lambda x: microstruct_model.get_mse_jacobian(x, acq_param, target_signal)
         result = op.minimize(fun=optim_fun, x0=x_0, method='L-BFGS-B', jac=fun_jac, bounds=nls_param_lim, tol=1e-14)
     else:
@@ -56,7 +230,17 @@ def nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial
     return [x_sol, x_0]
 
 
-def nls_parallel(signal, N, microstruct_model, acq_param, nls_param_lim, max_nls_verif=5, initial_gt=None, n_cores=-1):
+def nls_parallel(
+    signal,
+    N,
+    microstruct_model,
+    acq_param,
+    nls_param_lim,
+    max_nls_verif=5,
+    initial_gt=None,
+    n_cores=-1,
+    optimizer='l-bfgs-b',
+):
     """
     Parallelized version of the non-linear least squares algorithm.
 
@@ -68,25 +252,32 @@ def nls_parallel(signal, N, microstruct_model, acq_param, nls_param_lim, max_nls
     :param max_nls_verif: maximum number of times the non-linear least squares algorithm is run for each ground truth
     :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
     :param n_cores: number of cores to use for the parallelization. If -1, all available cores are used.
+    :param optimizer: optimization backend: 'l-bfgs-b' (default), 'trf', or 'lm'.
     :return: x_sol: estimated ground truth
     :return: x_0: initial ground truth
     """
+    opt = _normalize_optimizer(optimizer)
     x_0 = np.empty([N, microstruct_model.n_params])
     x_sol = np.empty([N, microstruct_model.n_params])
     if initial_gt is None:
         initial_gt = [None for _ in range(N)]
-    logging.info('Running Parallelized Non-linear Least Squares')
-    if hasattr(microstruct_model, 'get_mse_jacobian'):
+    logging.info(f'Running Parallelized Non-linear Least Squares (optimizer={opt})')
+    if hasattr(microstruct_model, 'get_mse_jacobian') or hasattr(microstruct_model, 'get_jacobian'):
         logging.info("Optimization using implemented jacobian.")
     else:
         logging.info("Warning : Jacobian not implemented for this model. Optimization will be slower.")
     x_parallel = Parallel(n_jobs=n_cores)(
         delayed(nls_loop_verified)(
-            signal[irunning], microstruct_model, acq_param, nls_param_lim, initial_gt[irunning], max_nls_verif
+            signal[irunning],
+            microstruct_model,
+            acq_param,
+            nls_param_lim,
+            initial_gt[irunning],
+            max_nls_verif,
+            opt,
         )
         for irunning in tqdm(range(N))
-    )  # n_jobs=-1, verbose=50 for verbose
-    # NLS_loop_verified is NLS_loop run several times until NLS doesn't output any boundary. Defined below.
+    )
     verif_failed_count = 0
     for index in range(N):
         x_sol[index] = x_parallel[index][0]
@@ -105,10 +296,6 @@ def nls_parallel(signal, N, microstruct_model, acq_param, nls_param_lim, max_nls
 def touch_border(x_sol, nls_param_lim, n_param):
     """
     Check if the NLS algorithm has touched the border of the parameter space.
-    :param x_sol: estimated ground truth
-    :param nls_param_lim: bounds for the estimation in the non-linear least squares algorithm
-    :param n_param: number of parameters
-    :return: True if the NLS algorithm has touched the border of the parameter space, False otherwise
     """
     for ind_p in range(n_param):
         if nls_param_lim[ind_p][0] != nls_param_lim[ind_p][1]:
@@ -117,29 +304,44 @@ def touch_border(x_sol, nls_param_lim, n_param):
     return False
 
 
-def nls_loop_verified(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=None, max_nls_verif=5):
+def nls_loop_verified(
+    target_signal,
+    microstruct_model,
+    acq_param,
+    nls_param_lim,
+    initial_gt=None,
+    max_nls_verif=5,
+    optimizer='l-bfgs-b',
+):
     """
-    Verification of each NLS loop max_nls_verif times.
-    :param target_signal: signal for all b-values (shells) and diffusion times (Deltas)
-    :param microstruct_model: microstructure model
-    :param acq_param: acquisition parameters
-    :param nls_param_lim: bounds for the estimation in the non-linear least squares algorithm
-    :param initial_gt: the initial ground truth to start the optimization from. If None, random initializations are used.
-    :param max_nls_verif: maximum number of times the non-linear least squares algorithm is run for each ground truth
-    :return: x_sol: estimated ground truth
-    :return: x_0: initial ground truth
-    :return: verif_failed: array of booleans indicating if the NLS algorithm has touched the border of the parameter space
+    Verification of each NLS loop max_nls_verif times, always keeping the lowest-MSE solution across restarts.
     """
-    nls_loop_return = nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt)
-    x_sol, x_0 = nls_loop_return[0], nls_loop_return[1]
+    def _mse(x):
+        r = microstruct_model.get_signal(x, acq_param) - target_signal
+        val = float(np.sum(np.square(r)))
+        return val if np.isfinite(val) else np.inf
+
+    x_sol, x_0 = nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt, optimizer=optimizer)
+    best_x_sol, best_x_0 = x_sol, x_0
+    best_mse = _mse(x_sol)
+
+    # Preserve fixed sigma on random restarts when noise correction is enabled
+    has_nc = bool(getattr(microstruct_model, "has_noise_correction", False))
+    sigma_fixed = x_0[-1] if has_nc else None
+
     iter_nb = 1
-    while touch_border(x_sol, nls_param_lim, microstruct_model.n_params) and iter_nb < max_nls_verif:
-        nls_loop_return = nls_loop(target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=None)
-        x_sol, x_0 = nls_loop_return[0], nls_loop_return[1]
+    while touch_border(best_x_sol, nls_param_lim, microstruct_model.n_params) and iter_nb < max_nls_verif:
+        restart_init = None
+        if has_nc and sigma_fixed is not None:
+            restart_init = _prepare_initial_point(microstruct_model, nls_param_lim, None)
+            restart_init[-1] = sigma_fixed
+        cand_sol, cand_x0 = nls_loop(
+            target_signal, microstruct_model, acq_param, nls_param_lim, initial_gt=restart_init, optimizer=optimizer
+        )
+        cand_mse = _mse(cand_sol)
+        if cand_mse < best_mse:
+            best_x_sol, best_x_0, best_mse = cand_sol, cand_x0, cand_mse
         iter_nb += 1
-    if touch_border(x_sol, nls_param_lim, microstruct_model.n_params) and iter_nb == max_nls_verif:
-        verif_failed = 1
-        # logging.info("Border touched " + str(int(max_nls_verif)) + " times !")
-    else:
-        verif_failed = 0
-    return [x_sol, x_0, verif_failed]
+
+    verif_failed = 1 if touch_border(best_x_sol, nls_param_lim, microstruct_model.n_params) else 0
+    return [best_x_sol, best_x_0, verif_failed]

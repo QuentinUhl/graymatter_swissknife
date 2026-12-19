@@ -16,6 +16,7 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
                                   mask_path=None, 
                                   fixed_parameters=None, adjust_parameter_limits=None, 
                                   save_nls_initialization=False,
+                                  nls_optimizer='l-bfgs-b',
                                   n_cores=-1, debug=False):
     """
     Estimate the model parameters for a given set of preprocessed signals,
@@ -256,7 +257,8 @@ def estimate_model_preinitialized(model_name, dwi_path, bvals_path, delta_path, 
         nls_param_lim=parameter_limits,
         max_nls_verif=max_nls_verif,
         initial_gt=initial_gt,
-        n_cores=n_cores
+        n_cores=n_cores,
+        optimizer=nls_optimizer,
     )
 
     # Save the model parameters
