@@ -77,19 +77,19 @@ model = Smex(backend="legacy")  # identical to SmexLegacy()
 The `*RiceMean` models (used by `estimate_model`) account for the Rician noise floor directly in the **forward model** rather than debiasing individual magnitude volumes prior to powder averaging:
 
 $$
-\text{rice\_mean}(\nu, \sigma) = \sigma\sqrt{\frac{\pi}{2}}\,{}_1F_1\!\left(-\frac{1}{2};\, 1;\, -\frac{\nu^2}{2\sigma^2}\right)
+\mathrm{rice\_mean}(\nu, \sigma) = \sigma\sqrt{\frac{\pi}{2}}\,{}_1F_1\!\left(-\frac{1}{2};\, 1;\, -\frac{\nu^2}{2\sigma^2}\right)
 $$
 
 !!! note "Order of Operations (`powder_average` $\to$ `rice_mean`) & Domain of Validity"
-    - **Powder average first, then `rice_mean`:** Measured magnitude volumes are directionally averaged per $(b, \Delta)$ shell to obtain $\bar{S}_{\text{meas}}$, and the forward model evaluates $\text{rice\_mean}(\bar{S}_{\text{model}}, \sigma)$ using the **single-volume** normalized noise standard deviation $\sigma$ (not $\sigma / \sqrt{N_{\text{dir}}}$: averaging $N_{\text{dir}}$ Rician draws reduces the variance by $N_{\text{dir}}$, not the Rician mean floor).
+    - **Powder average first, then `rice_mean`:** Measured magnitude volumes are directionally averaged per $(b, \Delta)$ shell to obtain $\bar{S}_{\text{meas}}$, and the forward model evaluates $\mathrm{rice\_mean}(\bar{S}_{\text{model}}, \sigma)$ using the **single-volume** normalized noise standard deviation $\sigma$ (not $\sigma / \sqrt{N_{\text{dir}}}$: averaging $N_{\text{dir}}$ Rician draws reduces the variance by $N_{\text{dir}}$, not the Rician mean floor).
     - **Why `rice_mean` is applied *outside* the angular integral:** In `NEXI`, `SMEX`, and `SANDIX`, the integral $\int_0^1 M(\varepsilon)\,\mathrm{d}\varepsilon$ averages neurite orientations *within* a voxel prior to MRI acquisition. In quasi-isotropic gray matter (low FA), the noiseless voxel signal is nearly identical across gradient directions $\hat{\mathbf{g}}_k$ ($S_{\text{true}}(\hat{\mathbf{g}}_k) \approx \bar{S}_{\text{true}}$), so:
 
         $$
-        \mathbb{E}[\bar{S}_{\text{meas}}] = \frac{1}{N_{\text{dir}}} \sum_{k=1}^{N_{\text{dir}}} \text{rice\_mean}\!\big(S_{\text{true}}(\hat{\mathbf{g}}_k), \sigma\big) \approx \text{rice\_mean}\!\big(\bar{S}_{\text{true}}, \sigma\big).
+        \mathbb{E}[\bar{S}_{\text{meas}}] = \frac{1}{N_{\text{dir}}} \sum_{k=1}^{N_{\text{dir}}} \mathrm{rice\_mean}\!\big(S_{\text{true}}(\hat{\mathbf{g}}_k), \sigma\big) \approx \mathrm{rice\_mean}\!\big(\bar{S}_{\text{true}}, \sigma\big).
         $$
 
-        Placing `rice_mean` *inside* the angular integral ($\int_0^1 \text{rice\_mean}(M(\varepsilon), \sigma)\,\mathrm{d}\varepsilon$) would instead model a single perfectly aligned fiber bundle ($\text{FA} = 1$) and strongly overestimate the Rician noise floor in gray matter.
-    - **Anisotropy & Jensen's inequality:** Because `rice_mean` is strictly convex, $\frac{1}{N_{\text{dir}}}\sum_k \text{rice\_mean}(S(\hat{\mathbf{g}}_k), \sigma) \ge \text{rice\_mean}(\bar{S}, \sigma)$. This approximation is accurate in gray matter (low FA) but underestimates the Rician floor in strongly anisotropic voxels (e.g. white matter or strong GM/WM partial volume). Provide a clean gray matter mask when fitting magnitude data, or use phase-corrected **real-valued** DWI data with `estimate_model_noiseless` (zero-mean Gaussian noise, unbiased at any FA).
+        Placing `rice_mean` *inside* the angular integral ($\int_0^1 \mathrm{rice\_mean}(M(\varepsilon), \sigma)\,\mathrm{d}\varepsilon$) would instead model a single perfectly aligned fiber bundle ($\text{FA} = 1$) and strongly overestimate the Rician noise floor in gray matter.
+    - **Anisotropy & Jensen's inequality:** Because `rice_mean` is strictly convex, $\frac{1}{N_{\text{dir}}}\sum_k \mathrm{rice\_mean}(S(\hat{\mathbf{g}}_k), \sigma) \ge \mathrm{rice\_mean}(\bar{S}, \sigma)$. This approximation is accurate in gray matter (low FA) but underestimates the Rician floor in strongly anisotropic voxels (e.g. white matter or strong GM/WM partial volume). Provide a clean gray matter mask when fitting magnitude data, or use phase-corrected **real-valued** DWI data with `estimate_model_noiseless` (zero-mean Gaussian noise, unbiased at any FA).
     - **Avoid double correction:** Do **not** apply Rician debiasing before `estimate_model`; if your input data are already real-valued or Rician-debiased, use `estimate_model_noiseless`.
 
 ## Removal of `GEM` in v2.0.0
