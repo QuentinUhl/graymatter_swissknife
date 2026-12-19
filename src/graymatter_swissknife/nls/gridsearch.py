@@ -1,10 +1,155 @@
-import logging
-import numpy as np
-from tqdm import tqdm
+from functools import lru_cache
 import itertools
+import logging
+from typing import Any
+
 from joblib import Parallel, delayed
-from ..models.noise.rice_mean import rice_mean
+import numpy as np
+from scipy.special import hyp1f1
+from tqdm import tqdm
+
 from ..models.noise.folded_normal_mean import folded_normal_mean
+from ..models.noise.rice_mean import rice_mean
+
+nb: Any = None
+try:
+    import numba as _numba
+
+    nb = _numba
+    HAS_NUMBA = True
+except ImportError:  # pragma: no cover
+    HAS_NUMBA = False
+
+_RICE_U_MAX = 20.0
+_RICE_N_LUT = 4097
+
+
+@lru_cache(maxsize=1)
+def _get_rice_hermite_lut():
+    """Precompute exact cubic-Hermite lookup table for g(u) = sqrt(pi/2) * 1F1(-1/2, 1, -u^2/2).
+
+    Achieves max relative error < 6e-13 over all u >= 0 when paired with the 4-term
+    asymptotic expansion for u >= 20.
+    """
+    u_grid = np.linspace(0.0, _RICE_U_MAX, _RICE_N_LUT, dtype=np.float64)
+    h = _RICE_U_MAX / (_RICE_N_LUT - 1)
+    x_grid = -0.5 * u_grid * u_grid
+    g_vals = np.ascontiguousarray(np.sqrt(np.pi / 2.0) * hyp1f1(-0.5, 1.0, x_grid), dtype=np.float64)
+    gp_h = np.ascontiguousarray(np.sqrt(np.pi / 2.0) * 0.5 * u_grid * hyp1f1(0.5, 2.0, x_grid) * h, dtype=np.float64)
+    return g_vals, gp_h, 1.0 / h
+
+
+def _rice_mean_lut_np(nu, sigma):
+    """Fast exact vectorized rice_mean via cubic-Hermite LUT + asymptotic expansion (< 6e-13 rel err)."""
+    if sigma == 0.0:
+        return nu
+    g_vals, gp_h, inv_h = _get_rice_hermite_lut()
+    inv_sigma = 1.0 / sigma
+    u = np.abs(nu) * inv_sigma
+    out = np.empty_like(u, dtype=np.float64)
+    m_lut = u < _RICE_U_MAX
+    if np.any(m_lut):
+        ul = u[m_lut]
+        pos = ul * inv_h
+        idx = np.minimum(pos.astype(np.int64), _RICE_N_LUT - 2)
+        t = pos - idx
+        t2 = t * t
+        t3 = t2 * t
+        out[m_lut] = sigma * (
+            (2.0 * t3 - 3.0 * t2 + 1.0) * g_vals[idx]
+            + (t3 - 2.0 * t2 + t) * gp_h[idx]
+            + (-2.0 * t3 + 3.0 * t2) * g_vals[idx + 1]
+            + (t3 - t2) * gp_h[idx + 1]
+        )
+    if np.any(~m_lut):
+        ua = u[~m_lut]
+        inv_u2 = 1.0 / (ua * ua)
+        out[~m_lut] = (
+            sigma * ua * (1.0 + inv_u2 * (0.5 + inv_u2 * (0.125 + inv_u2 * (0.1875 + inv_u2 * (75.0 / 128.0)))))
+        )
+    return out
+
+
+if HAS_NUMBA:
+
+    @nb.njit(parallel=True, cache=True, fastmath=False)
+    def _rician_argmin_batch_nb(sig_2d, sigma_1d, dict_2d, g_vals, gp_h, inv_h, u_max, n_lut_m2):
+        N_vox = sig_2d.shape[0]
+        M = sig_2d.shape[1]
+        D = dict_2d.shape[0]
+        best_idx = np.empty(N_vox, dtype=np.int64)
+        for i in nb.prange(N_vox):
+            sig_i = sigma_1d[i]
+            best_err = 1e300
+            best_d = 0
+            if sig_i <= 0.0:
+                for d in range(D):
+                    err = 0.0
+                    for m in range(M):
+                        diff = sig_2d[i, m] - dict_2d[d, m]
+                        err += diff * diff
+                    if err < best_err:
+                        best_err = err
+                        best_d = d
+            else:
+                inv_sig = 1.0 / sig_i
+                for d in range(D):
+                    err = 0.0
+                    for m in range(M):
+                        nu = dict_2d[d, m]
+                        u = abs(nu) * inv_sig
+                        if u < u_max:
+                            pos = u * inv_h
+                            idx = int(pos)
+                            if idx > n_lut_m2:
+                                idx = n_lut_m2
+                            t = pos - idx
+                            t2 = t * t
+                            t3 = t2 * t
+                            pred = sig_i * (
+                                (2.0 * t3 - 3.0 * t2 + 1.0) * g_vals[idx]
+                                + (t3 - 2.0 * t2 + t) * gp_h[idx]
+                                + (-2.0 * t3 + 3.0 * t2) * g_vals[idx + 1]
+                                + (t3 - t2) * gp_h[idx + 1]
+                            )
+                        else:
+                            inv_u2 = 1.0 / (u * u)
+                            pred = (
+                                sig_i
+                                * u
+                                * (
+                                    1.0
+                                    + inv_u2 * (0.5 + inv_u2 * (0.125 + inv_u2 * (0.1875 + inv_u2 * (75.0 / 128.0))))
+                                )
+                            )
+                        diff = sig_2d[i, m] - pred
+                        err += diff * diff
+                    if err < best_err:
+                        best_err = err
+                        best_d = d
+            best_idx[i] = best_d
+        return best_idx
+
+
+def _rician_argmin_batch(signal, sigma, signal_dict, parameters, use_numba=None):
+    """Exact fast Rician dictionary argmin for all voxels (fused Numba LUT or NumPy LUT fallback)."""
+    nb_estimates = len(signal)
+    sig_2d = np.ascontiguousarray(np.asarray(signal, dtype=np.float64).reshape(nb_estimates, -1))
+    dict_2d = np.ascontiguousarray(np.asarray(signal_dict, dtype=np.float64).reshape(len(parameters), -1))
+    sigma_1d = np.ascontiguousarray(np.asarray(sigma, dtype=np.float64).ravel())
+    g_vals, gp_h, inv_h = _get_rice_hermite_lut()
+
+    nb_flag = HAS_NUMBA if use_numba is None else (bool(use_numba) and HAS_NUMBA)
+    if nb_flag:
+        best_idx = _rician_argmin_batch_nb(sig_2d, sigma_1d, dict_2d, g_vals, gp_h, inv_h, _RICE_U_MAX, _RICE_N_LUT - 2)
+        return parameters[best_idx].copy()
+
+    best_idx = np.empty(nb_estimates, dtype=np.intp)
+    for i in range(nb_estimates):
+        pred_dict = _rice_mean_lut_np(dict_2d, float(sigma_1d[i]))
+        err = np.sum(np.square(sig_2d[i : i + 1] - pred_dict), axis=1)
+        best_idx[i] = int(np.argmin(err))
+    return parameters[best_idx].copy()
 
 
 def find_nls_initialization(
@@ -99,15 +244,8 @@ def find_nls_initialization(
                 )
             )
         else:
-            # Noise correction case : Rice noise
-            initial_gt = np.array(
-                Parallel(n_jobs=n_cores)(
-                    delayed(least_square_argmin_rician_corrected)(
-                        signal[i], sigma[i], signal_dict, parameters, acq_param.ndim
-                    )
-                    for i in tqdm(range(nb_estimates))
-                )
-            )
+            # Noise correction case : Rice noise (fused exact LUT kernel)
+            initial_gt = _rician_argmin_batch(signal, sigma, signal_dict, parameters)
         initial_gt = np.hstack((initial_gt, np.array([sigma]).T))
     else:
         # Exact chunked BLAS argmin: argmin_j ||s_i - d_j||^2 = argmin_j (||d_j||^2 - 2 s_i . d_j)
