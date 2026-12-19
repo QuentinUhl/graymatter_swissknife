@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover
 
 _RICE_U_MAX = 20.0
 _RICE_N_LUT = 4097
+_LOG_SCALE_PARAMS = {"t_ex", "rs"}
 
 
 @lru_cache(maxsize=1)
@@ -71,6 +72,26 @@ def _rice_mean_lut_np(nu, sigma):
 
 
 if HAS_NUMBA:
+
+    @nb.njit(parallel=True, cache=True, fastmath=False)
+    def _noiseless_argmin_batch_nb(sig_2d, dict_2d):
+        N_vox = sig_2d.shape[0]
+        M = sig_2d.shape[1]
+        D = dict_2d.shape[0]
+        best_idx = np.empty(N_vox, dtype=np.int64)
+        for i in nb.prange(N_vox):
+            best_err = 1e300
+            best_d = 0
+            for d in range(D):
+                err = 0.0
+                for m in range(M):
+                    diff = sig_2d[i, m] - dict_2d[d, m]
+                    err += diff * diff
+                if err < best_err:
+                    best_err = err
+                    best_d = d
+            best_idx[i] = best_d
+        return best_idx
 
     @nb.njit(parallel=True, cache=True, fastmath=False)
     def _rician_argmin_batch_nb(sig_2d, sigma_1d, dict_2d, g_vals, gp_h, inv_h, u_max, n_lut_m2):
@@ -131,6 +152,26 @@ if HAS_NUMBA:
         return best_idx
 
 
+def _noiseless_argmin_batch(signal, signal_dict, parameters, use_numba=None):
+    """Exact fast noiseless dictionary argmin (fused Numba kernel or chunked BLAS fallback)."""
+    nb_estimates = len(signal)
+    sig_2d = np.ascontiguousarray(np.asarray(signal, dtype=np.float64).reshape(nb_estimates, -1))
+    dict_2d = np.ascontiguousarray(np.asarray(signal_dict, dtype=np.float64).reshape(len(parameters), -1))
+    nb_flag = HAS_NUMBA if use_numba is None else (bool(use_numba) and HAS_NUMBA)
+    if nb_flag:
+        best_idx = _noiseless_argmin_batch_nb(sig_2d, dict_2d)
+        return parameters[best_idx].copy()
+
+    dict_norm2 = np.sum(dict_2d * dict_2d, axis=1)
+    best_idx = np.empty(nb_estimates, dtype=np.intp)
+    chunk = 1024
+    for i0 in range(0, nb_estimates, chunk):
+        i1 = min(i0 + chunk, nb_estimates)
+        scores = dict_norm2[None, :] - 2.0 * (sig_2d[i0:i1] @ dict_2d.T)
+        best_idx[i0:i1] = np.argmin(scores, axis=1)
+    return parameters[best_idx].copy()
+
+
 def _rician_argmin_batch(signal, sigma, signal_dict, parameters, use_numba=None):
     """Exact fast Rician dictionary argmin for all voxels (fused Numba LUT or NumPy LUT fallback)."""
     nb_estimates = len(signal)
@@ -185,19 +226,31 @@ def find_nls_initialization(
         f"Initializing first grid search inside :\n{grid_search_param_lim}\nusing model {microstruct_model.name}\n..."
     )
 
-    # Generate the parameter grid combinations (avoiding the limits of the bounds)
+    # Generate the parameter grid combinations (avoiding the limits of the bounds).
+    # Positive scale parameters (t_ex, rs) are sampled in log-space for uniform relative resolution.
+    param_names_lower = [name.lower() for name in microstruct_model.param_names[:n_moving_param]]
+    is_log_param = []
     param_grid = []
     for p in range(n_moving_param):
-        if grid_search_param_lim[p][0] == grid_search_param_lim[p][1]:
-            param_grid.append([grid_search_param_lim[p][0]])
+        lo, hi = float(grid_search_param_lim[p][0]), float(grid_search_param_lim[p][1])
+        use_log = (param_names_lower[p] in _LOG_SCALE_PARAMS) and (lo > 0.0) and (hi > lo)
+        is_log_param.append(use_log)
+        if lo == hi:
+            param_grid.append([lo])
+        elif use_log:
+            param_grid.append(np.geomspace(lo, hi, grid_search_nb_points[p] + 2)[1:-1].tolist())
         else:
-            param_grid.append(
-                np.linspace(grid_search_param_lim[p][0], grid_search_param_lim[p][1], grid_search_nb_points[p] + 2)[
-                    1:-1
-                ].tolist()
-            )
-    grid_combinations = list(itertools.product(*param_grid))
-    parameters = np.array(grid_combinations)
+            param_grid.append(np.linspace(lo, hi, grid_search_nb_points[p] + 2)[1:-1].tolist())
+    parameters = np.array(list(itertools.product(*param_grid)), dtype=np.float64)
+
+    # Filter unphysical Di < De combinations before evaluating the signal dictionary
+    if getattr(microstruct_model, "constraints", None) and "di" in param_names_lower and "de" in param_names_lower:
+        idx_di = param_names_lower.index("di")
+        idx_de = param_names_lower.index("de")
+        valid_diff = parameters[:, idx_di] >= parameters[:, idx_de]
+        if np.any(valid_diff):
+            parameters = np.ascontiguousarray(parameters[valid_diff])
+    grid_combinations = [tuple(row) for row in parameters]
 
     # Generate the non-corrected signal dictionary (or grid)
     if microstruct_model.has_noise_correction:
@@ -248,38 +301,22 @@ def find_nls_initialization(
             initial_gt = _rician_argmin_batch(signal, sigma, signal_dict, parameters)
         initial_gt = np.hstack((initial_gt, np.array([sigma]).T))
     else:
-        # Exact chunked BLAS argmin: argmin_j ||s_i - d_j||^2 = argmin_j (||d_j||^2 - 2 s_i . d_j)
-        sig_2d = np.asarray(signal, dtype=np.float64).reshape(nb_estimates, -1)
-        dict_2d = np.asarray(signal_dict, dtype=np.float64).reshape(len(parameters), -1)
-        dict_norm2 = np.sum(dict_2d * dict_2d, axis=1)
-        best_idx = np.empty(nb_estimates, dtype=np.intp)
-        chunk = 1024
-        for i0 in range(0, nb_estimates, chunk):
-            i1 = min(i0 + chunk, nb_estimates)
-            scores = dict_norm2[None, :] - 2.0 * (sig_2d[i0:i1] @ dict_2d.T)
-            best_idx[i0:i1] = np.argmin(scores, axis=1)
-        initial_gt = parameters[best_idx].copy()
+        initial_gt = _noiseless_argmin_batch(signal, signal_dict, parameters)
     if debug:
         logging.info(f'initial_gt shape : {initial_gt.shape}')
 
-    # Add randomness to the initial GT
-    if microstruct_model.has_noise_correction:
-        # If the model has noise correction, we need to add randomness to the initial GT except to sigma (-1)
-        for parameter in range(len(grid_search_param_lim) - 1):
-            initial_gt[:, parameter] += (
-                (1 + overlap)
-                * (grid_search_param_lim[parameter][1] - grid_search_param_lim[parameter][0])
-                / (grid_search_nb_points[parameter] + 1)
-                * (np.random.rand(nb_estimates) - 0.5)
-            )
-    else:
-        for parameter in range(len(grid_search_param_lim)):
-            initial_gt[:, parameter] += (
-                (1 + overlap)
-                * (grid_search_param_lim[parameter][1] - grid_search_param_lim[parameter][0])
-                / (grid_search_nb_points[parameter] + 1)
-                * (np.random.rand(nb_estimates) - 0.5)
-            )
+    # Add randomness to the initial GT (multiplicative in log-space for log-sampled params, clamped to bounds)
+    for parameter in range(n_moving_param):
+        lo, hi = float(grid_search_param_lim[parameter][0]), float(grid_search_param_lim[parameter][1])
+        if lo == hi:
+            continue
+        u = np.random.rand(nb_estimates) - 0.5
+        if is_log_param[parameter]:
+            log_step = (np.log(hi) - np.log(lo)) / (grid_search_nb_points[parameter] + 1)
+            initial_gt[:, parameter] *= np.exp((1 + overlap) * log_step * u)
+        else:
+            initial_gt[:, parameter] += (1 + overlap) * (hi - lo) / (grid_search_nb_points[parameter] + 1) * u
+        initial_gt[:, parameter] = np.clip(initial_gt[:, parameter], lo, hi)
 
     # Print the first initial ground truth to check
     if debug:

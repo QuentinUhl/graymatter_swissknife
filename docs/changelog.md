@@ -9,6 +9,7 @@
     - **~50–60× faster** in pure NumPy and **~140–370× faster** with optional `numba` (~15 ms vs ~20 s for the 11,520-point grid search dictionary).
     - Added exact batched dictionary evaluation (`get_signal_batch`) and single-pass `L-BFGS-B` (`jac=True`) across `Nexi`, `Smex`, `Sandi`, `Sandix`, and their `*RiceMean` variants.
     - Accelerated Rician dictionary lookup in `gridsearch.py` by **~350×** via a fused cubic-Hermite lookup table (max relative error `< 6e-13` vs `hyp1f1`).
+    - Optimized multi-dimensional grid search: log-spaced sampling (`geomspace`) for scale parameters (`t_ex`, `rs`), pre-filtering of unphysical $D_i < D_e$ grid points, balanced per-model grid resolutions, and a fused Numba noiseless argmin kernel.
 - **Multi-$\delta$ protocol support**:
     - `small_delta` now accepts either a scalar `float` or a path to a `.sdelta` per-volume text file (automatically powder-averaged into `powderaverage.sdelta`).
 - **Fast exact `SMEX` solver (now default)**:

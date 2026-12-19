@@ -22,7 +22,7 @@ class Smex(MicroStructModel):
     n_params = 4
     param_names = ["t_ex", "Di", "De", "f"]
     classic_limits = np.array([[1, 150], [0.1, 3.5], [0.1, 3.5], [0.1, 0.9]])
-    grid_search_nb_points = [15, 12, 8, 8]
+    grid_search_nb_points = [12, 10, 8, 8]
     has_noise_correction = False
     _default_backend = "fast"
 

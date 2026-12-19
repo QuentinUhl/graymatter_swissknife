@@ -15,7 +15,7 @@ class NexiDot(MicroStructModel):
     n_params = 5
     param_names = ["t_ex", "Di", "De", "f", "f_dot"]
     classic_limits = np.array([[1, 150], [0.1, 3.5], [0.1, 3.5], [0.1, 0.9], [0.0, 0.3]])
-    grid_search_nb_points = [15, 12, 8, 8, 6]
+    grid_search_nb_points = [10, 9, 7, 7, 5]
     has_noise_correction = False
 
     def __init__(self, param_lim=classic_limits):

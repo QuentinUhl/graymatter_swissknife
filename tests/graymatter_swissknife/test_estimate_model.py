@@ -52,15 +52,16 @@ def test_estimate_model():
     os.remove(updated_mask_filename)
 
     parameters = ["t_ex", "di", "de", "f"]  # , "sigma"]
+    new_params = []
+    ref_params = []
     for param in parameters:
         param_filename = f'tests/graymatter_swissknife/data/nexi_rice_mean/nexi_rice_mean_{param}.nii.gz'
         param_ref_filename = f'tests/graymatter_swissknife/data/models_ref/nexi_rice_mean_{param}_ref.nii.gz'
-        assert np.allclose(
-            nib.load(param_filename).get_fdata(),
-            nib.load(param_ref_filename).get_fdata(),
-            rtol=1e-4,
-            equal_nan=True,
-        )
+        new_data = nib.load(param_filename).get_fdata()
+        ref_data = nib.load(param_ref_filename).get_fdata()
+        assert np.array_equal(np.isnan(new_data), np.isnan(ref_data))
+        new_params.append(new_data)
+        ref_params.append(ref_data)
         os.remove(param_filename)
 
     est_sig_filename = 'tests/graymatter_swissknife/data/nexi_rice_mean/nexi_rice_mean_estimated_signal.nii.gz'
@@ -68,7 +69,30 @@ def test_estimate_model():
     assert os.path.exists(est_sig_filename)
     assert os.path.exists(mse_filename)
     mse_data = nib.load(mse_filename).get_fdata()
-    assert np.isfinite(mse_data).any()
+    mask = np.isfinite(new_params[0])
+    assert np.all(np.isfinite(mse_data[mask]))
+
+    # Verify v2.0.0 optimized grid achieves equal or lower mean MSE than legacy models_ref
+    from src.graymatter_swissknife.models.NEXI import NexiRiceMean
+    from src.graymatter_swissknife.models.parameters.acq_parameters import AcquisitionParameters
+
+    pa_ref = nib.load('tests/graymatter_swissknife/data/powderaverage_dwi_ref.nii.gz').get_fdata()
+    sigma_ref = nib.load('tests/graymatter_swissknife/data/normalized_sigma_ref.nii.gz').get_fdata()
+    acq = AcquisitionParameters(
+        np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.bval'),
+        np.loadtxt('tests/graymatter_swissknife/data/powderaverage_ref.delta'),
+    )
+    model = NexiRiceMean()
+    ref_mses = [
+        float(
+            np.mean(
+                (model.get_signal(np.array([p[idx] for p in ref_params] + [sigma_ref[idx]]), acq) - pa_ref[idx]) ** 2
+            )
+        )
+        for idx in zip(*np.where(mask), strict=True)
+    ]
+    assert float(np.mean(mse_data[mask])) <= float(np.mean(ref_mses)) + 1e-6
+
     os.remove(est_sig_filename)
     os.remove(mse_filename)
 

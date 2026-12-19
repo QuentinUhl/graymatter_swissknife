@@ -363,3 +363,33 @@ def test_rician_lut_argmin_matches_exact_hyp1f1():
     if HAS_NUMBA:
         res_nb = _rician_argmin_batch(signals, sigmas, sig_dict, params, use_numba=True)
         np.testing.assert_array_equal(res_nb, ref)
+
+
+def test_noiseless_numba_argmin_and_optimized_grid_bounds():
+    """Fused Numba noiseless argmin matches BLAS fallback, and log-spaced grid stays within bounds."""
+    from graymatter_swissknife.nls.gridsearch import HAS_NUMBA, _noiseless_argmin_batch, find_nls_initialization
+
+    rng = np.random.default_rng(19)
+    sig_dict = rng.uniform(0.02, 0.98, size=(1200, 10))
+    params = rng.uniform(0.1, 10.0, size=(1200, 4))
+    signals = rng.uniform(0.02, 0.98, size=(20, 10))
+
+    res_blas = _noiseless_argmin_batch(signals, sig_dict, params, use_numba=False)
+    if HAS_NUMBA:
+        res_nb = _noiseless_argmin_batch(signals, sig_dict, params, use_numba=True)
+        np.testing.assert_array_equal(res_nb, res_blas)
+
+    # Verify find_nls_initialization stays strictly within bounds (including log-sampled t_ex & rs)
+    b = np.array([1.0, 3.0, 6.0, 10.0, 1.0, 3.0, 6.0, 10.0], dtype=float)
+    delta = np.array([20.0, 20.0, 20.0, 20.0, 45.0, 45.0, 45.0, 45.0], dtype=float)
+    acq = AcquisitionParameters(b, delta, small_delta=5.0)
+    model = Smex()
+    gt = np.array([3.5, 2.6, 0.8, 0.45])  # Fast exchange < 10 ms!
+    sig = np.tile(model.get_signal(gt, acq), (4, 1))
+    np.random.seed(0)
+    init = find_nls_initialization(sig, None, 4, acq, model, model.param_lim, model.grid_search_nb_points)
+    for k in range(model.n_params):
+        assert np.all(init[:, k] >= model.param_lim[k][0])
+        assert np.all(init[:, k] <= model.param_lim[k][1])
+    # Log-spaced grid must initialize fast-exchange voxel well below 10 ms!
+    assert np.all(init[:, 0] < 8.0)
