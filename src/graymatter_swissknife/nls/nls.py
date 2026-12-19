@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-present Quentin Uhl <quentin.uhl@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
 # Implementation of Non-linear Least Squares (L-BFGS-B default, optional TRF and projected LM)
 import logging
 import numpy as np

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-present Quentin Uhl <quentin.uhl@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .nexi_dot import NexiDot

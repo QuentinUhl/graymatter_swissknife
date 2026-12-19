@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-present Quentin Uhl <quentin.uhl@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
 """Command-line dispatcher for `graymatter_swissknife` (`gmsk` / `python -m graymatter_swissknife`)."""
 
 import argparse

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2023-present Quentin Uhl <quentin.uhl@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
 from ...models.microstructure_models import MicroStructModel
 from .nexi import Nexi
 from .functions.scipy_nexi import nexi_signal_from_vector, nexi_jacobian_concatenated_from_vector
