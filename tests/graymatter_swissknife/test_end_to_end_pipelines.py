@@ -57,7 +57,7 @@ def _create_synthetic_nifti_phantom(
 
     dwi = np.zeros(vol_shape + (len(b_all),), dtype=float)
     pa_idx = 0
-    for idx, (bv, dv) in enumerate(zip(b_all, delta_all)):
+    for idx, (bv, dv) in enumerate(zip(b_all, delta_all, strict=True)):
         if bv == 0.0:
             val = s0_val
         else:
@@ -186,7 +186,7 @@ def test_e2e_estimate_model_preinitialized_full_and_partial(tmp_path):
     preinit_dir.mkdir()
     preinit_paths = {}
     perturbed = [22.0, 2.3, 0.9, 0.42]
-    for pname, val in zip(["t_ex", "Di", "De", "f"], perturbed):
+    for pname, val in zip(["t_ex", "Di", "De", "f"], perturbed, strict=True):
         arr = np.full(phantom["mask"].shape, val, dtype=float)
         p = str(preinit_dir / f"init_{pname}.nii.gz")
         nib.save(nib.Nifti1Image(arr, phantom["affine"]), p)

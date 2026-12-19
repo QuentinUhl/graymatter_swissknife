@@ -16,14 +16,16 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
+from typing import Any
 import numpy as np
 
+nb: Any = None
 try:
-    import numba as nb
+    import numba as _numba
 
+    nb = _numba
     HAS_NUMBA = True
 except ImportError:  # pragma: no cover - tested via use_numba=False
-    nb = None
     HAS_NUMBA = False
 
 # 2-point Gauss-Legendre nodes on [0, 1] and 4th-order Commutator-Free Magnus (CF4:2) weights
