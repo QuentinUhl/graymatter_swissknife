@@ -281,6 +281,11 @@ def test_pyproject_toml_valid_metadata():
     for key in ("name", "description", "keywords", "authors", "classifiers", "dependencies", "optional-dependencies"):
         assert key in proj, f"Missing '{key}' in [project]"
     assert "numba" in proj["optional-dependencies"]["fast"]
-    assert set(proj["optional-dependencies"].keys()) == {"fast"}
+    assert set(proj["optional-dependencies"].keys()) == {"fast", "dev"}
+    for tool in ("pre-commit", "ruff", "mypy", "pytest"):
+        assert any(dep.startswith(tool) for dep in proj["optional-dependencies"]["dev"])
+    assert "mypy" in cfg["tool"]
+    assert "lint" in cfg["tool"]["ruff"]
+    assert (repo_root / ".pre-commit-config.yaml").is_file()
     for dep in ("numpy", "scipy", "nibabel", "tqdm", "joblib", "xgboost", "scikit-learn", "matplotlib"):
         assert dep in proj["dependencies"]

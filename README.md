@@ -72,7 +72,7 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 `mask_path` (**Recommended**): The mask path, if the analysis concerns a specific portion of the DWI images. The mask can be in 3 dimensions, or must be able to be squeezed in only 3 dimensions.
 
-`fixed_parameters` (Optional): Allows to fix some parameters of the model if not set to None. Tuple of fixed parameters for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). Example of use: Fix $D_i$ to 2.0µm²/ms and $D_e$ to 1.0µm²/ms in the NEXI model by specifying fixed_parameters=(None, 2.0 , 1.0, None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$]. 
+`fixed_parameters` (Optional): Allows to fix some parameters of the model if not set to None. Tuple of fixed parameters for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). Example of use: Fix $D_i$ to 2.0µm²/ms and $D_e$ to 1.0µm²/ms in the NEXI model by specifying fixed_parameters=(None, 2.0 , 1.0, None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
 
 `adjust_parameter_limits` (Optional): Allows to redefine some parameter limits of the model if not set to None. Tuple of adjusted parameter limits for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). This will have no effect on the fixed parameters (if set in fixed_parameters). Example of use: Fix $D_i$ limits to (1.5-2.5)µm²/ms and $D_e$ to (0.5-1.5)µm²/ms in the NEXI model by specifying fixed_parameters=(None, (1.5, 2.5) , (0.5, 1.5), None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
 
@@ -83,11 +83,11 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 `debug`: Debug mode. The default is False.
 
 > ⚠️ <strong>Important Notice</strong>
-> 
+>
 > This package is not designed to run on personal laptops. It requires at least a 20-CPU machine or a high-performance computing cluster.
-> 
+>
 > Some models are computationally intensive. The NLS model is the recommended solution for achieving high-quality fits. While the XGBoost model can run on your laptop and produce nicer-looking images, its fitting quality is currently inferior and remains a work in progress.
-> 
+>
 > XGBoost may be sufficient for certain applications, but we strongly encourage the use of the NLS model whenever possible.
 
 
@@ -139,7 +139,7 @@ If you use this package in your research, please consider citing the following p
 Quentin Uhl, Tommaso Pavan, Thorsten Feiweier, Gian Franco Piredda and Ileana Jelescu, [Human gray matter microstructure mapped using neurite exchange imaging (NEXI) on a clinical scanner](https://direct.mit.edu/imag/article/doi/10.1162/IMAG.a.32/130941/Human-gray-matter-microstructure-mapped-using), Imaging Neuroscience, 2025
 
 ### Generalized Exchange Model ($GEM$) / Development of this package
-Quentin Uhl, Tommaso Pavan, Inès de Riedmatten, Jasmine Nguyen-Duc, and Ileana Jelescu, [GEM: a unifying model for Gray Matter microstructure](https://www.ismrm.org/24m/), Proc. Intl. Soc. Mag. Reson. Med. 2024. 
+Quentin Uhl, Tommaso Pavan, Inès de Riedmatten, Jasmine Nguyen-Duc, and Ileana Jelescu, [GEM: a unifying model for Gray Matter microstructure](https://www.ismrm.org/24m/), Proc. Intl. Soc. Mag. Reson. Med. 2024.
 Presented at the Annual Meeting of the ISMRM, Singapore, Singapore, p. 7970.
 
 ## Other original gray matter model papers
@@ -157,6 +157,16 @@ Marco Palombo, Andrada Ianus, Michele Guerreri, Daniel Nunes, Daniel C. Alexande
 
 ###  Soma And Neurite Density Imaging with eXchange ($SANDIX$)
 Jonas L. Olesen, Leif Østergaard, Noam Shemesh, Sune N. Jespersen, [Diffusion time dependence, power-law scaling, and exchange in gray matter](https://doi.org/10.1016/j.neuroimage.2022.118976), NeuroImage, 2022.
+
+## Development & Code Quality
+
+Install the development tooling (`pre-commit`, `ruff`, `mypy`, `pytest`) and activate git hooks:
+
+```console
+pip install -e ".[fast,dev]"
+pre-commit install
+pre-commit run --all-files
+```
 
 ## License
 

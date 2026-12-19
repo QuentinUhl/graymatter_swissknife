@@ -47,6 +47,12 @@ dependencies = [
 fast = [
   "numba",
 ]
+dev = [
+  "pre-commit>=4.7.0",
+  "ruff>=0.17.8",
+  "mypy>=2.5.0",
+  "pytest",
+]
 
 [project.urls]
 Documentation = "https://github.com/QuentinUhl/graymatter_swissknife#readme"
@@ -87,19 +93,19 @@ python = ["3.7", "3.8", "3.9", "3.10", "3.11"]
 [tool.hatch.envs.lint]
 detached = true
 dependencies = [
-  "black>=23.1.0",
-  "mypy>=1.0.0",
-  "ruff>=0.0.243",
+  "mypy>=2.5.0",
+  "ruff>=0.17.8",
+  "pre-commit>=4.7.0",
 ]
 [tool.hatch.envs.lint.scripts]
-typing = "mypy --install-types --non-interactive {args:src/graymatter_swissknife tests}"
+typing = "mypy {args:src/graymatter_swissknife tests}"
 style = [
-  "ruff {args:.}",
-  "black --check --diff {args:.}",
+  "ruff check {args:.}",
+  "ruff format --check --diff {args:.}",
 ]
 fmt = [
-  "black {args:.}",
-  "ruff --fix {args:.}",
+  "ruff format {args:.}",
+  "ruff check --fix {args:.}",
   "style",
 ]
 all = [
@@ -107,67 +113,58 @@ all = [
   "typing",
 ]
 
-[tool.black]
-target-version = ["py37"]
-line-length = 120
-skip-string-normalization = true
-
 [tool.ruff]
 target-version = "py38"
 line-length = 120
+exclude = [
+  "src/graymatter_swissknife/hybrid",
+  "src/graymatter_swissknife/torch_gmsk",
+  "src/graymatter_swissknife/models/NEXI/functions/scipy_smex_legacy.py",
+]
+
+[tool.ruff.format]
+quote-style = "preserve"
+line-ending = "auto"
 
 [tool.ruff.lint]
 select = [
-  "A",
-  "ARG",
-  "B",
-  "C",
-  "DTZ",
-  "E",
-  "EM",
-  "F",
-  "FBT",
-  "I",
-  "ICN",
-  "ISC",
-  "N",
-  "PLC",
-  "PLE",
-  "PLR",
-  "PLW",
-  "Q",
-  "RUF",
-  "S",
-  "T",
-  "TID",
-  "UP",
-  "W",
-  "YTT",
+  "E",   # pycodestyle errors
+  "F",   # pyflakes
+  "W",   # pycodestyle warnings
+  "B",   # flake8-bugbear
+  "UP",  # pyupgrade
+  "S",   # flake8-bandit (security)
 ]
 ignore = [
-  # Allow non-abstract empty methods in abstract base classes
-  "B027",
-  # Allow boolean positional values in function calls, like `dict.get(... True)`
-  "FBT003",
-  # Ignore checks for possible passwords
+  "E501",  # line length relaxed for scientific formulas
+  "E731",  # lambda assignments used in vector wrappers
+  "E702",  # multiple statements on one line in compact math helpers
+  "B024",  # abstract base classes without abstract methods
+  "B027",  # non-abstract empty methods in ABC
+  "S101",  # allow assert statements in codebase and tests
   "S105", "S106", "S107",
-  # Ignore complexity
-  "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915",
+  "UP031", # allow %-formatting where used
 ]
-unfixable = [
-  # Don't touch unused imports
-  "F401",
-]
-
-[tool.ruff.lint.isort]
-known-first-party = ["graymatter_swissknife"]
-
-[tool.ruff.lint.flake8-tidy-imports]
-ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
-# Tests can use magic values, assertions, and relative imports
-"tests/**/*" = ["PLR2004", "S101", "TID252"]
+"src/graymatter_swissknife/__init__.py" = ["F401", "F403"]
+"src/graymatter_swissknife/__main__.py" = ["F401"]
+"src/graymatter_swissknife/models/__init__.py" = ["F401", "F403"]
+"src/graymatter_swissknife/models/*/__init__.py" = ["F401", "F403"]
+"src/graymatter_swissknife/powderaverage/__init__.py" = ["F401", "F403"]
+"tests/**/*" = ["E402", "S101"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = false
+exclude = [
+  "src/graymatter_swissknife/hybrid",
+  "src/graymatter_swissknife/torch_gmsk",
+  "src/graymatter_swissknife/deprecated",
+]
 
 [tool.coverage.run]
 source_pkgs = ["graymatter_swissknife", "tests"]
