@@ -1,6 +1,21 @@
 """
 Apache-2.0 license
 
+Copyright (c) 2023-2026 Quentin Uhl, Ileana O. Jelescu
+
+Please cite:
+"Neurite Exchange Imaging (NEXI): A minimal model of diffusion in gray matter with inter-compartment water exchange"
+Ileana O. Jelescu, Alexandre de Skowronski, Françoise Geffroy, Marco Palombo, Dmitry S. Novikov
+NeuroImage (2022).
+https://doi.org/10.1016/j.neuroimage.2022.119277
+
+"Quantifying human gray matter microstructure using neurite exchange imaging (NEXI) and 300 mT/m gradients"
+Quentin Uhl, Tommaso Pavan, Malwina Molendowska, Derek K. Jones, Marco Palombo, Ileana Ozana Jelescu
+Imaging Neuroscience (2024) 2: 1-19.
+https://doi.org/10.1162/imag_a_00104
+
+---
+
 Exact accelerated NEXI (narrow-pulse Karger) and NEXI-Dot forward and Jacobian kernels.
 
 Replaces adaptive Python `scipy.integrate.quad_vec` over x in [0, 1] with fixed 32-point

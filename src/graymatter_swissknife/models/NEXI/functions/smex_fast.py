@@ -1,4 +1,28 @@
-"""Fast and exact Olesen/Jespersen SMEX (Standard Model with Exchange) forward model and analytical Jacobian.
+"""
+Apache-2.0 license
+
+Copyright (c) 2023-2026 Quentin Uhl, Ileana O. Jelescu
+
+Please cite the original SMEX model paper:
+"Diffusion time dependence, power-law scaling, and exchange in gray matter"
+Jonas L. Olesen, Leif Østergaard, Noam Shemesh, Sune N. Jespersen
+NeuroImage, Volume 251, 118976 (2022).
+https://doi.org/10.1016/j.neuroimage.2022.118976
+
+as well as the graymatter_swissknife papers:
+"Human gray matter microstructure mapped using neurite exchange imaging (NEXI) on a clinical scanner"
+Quentin Uhl, Tommaso Pavan, Thorsten Feiweier, Gian Franco Piredda, Ileana O. Jelescu
+Imaging Neuroscience (2025).
+https://doi.org/10.1162/IMAG.a.32
+
+"Reduced NEXI protocol for the quantification of human gray matter microstructure on the Connectome 2.0 scanner"
+Quentin Uhl, Tommaso Pavan, Julianna Gerold, ..., Berkin Bilgic, Ileana O. Jelescu
+Imaging Neuroscience (2026).
+https://doi.org/10.1162/IMAG.a.1380
+
+---
+
+Fast and exact Olesen/Jespersen SMEX (Standard Model with Exchange) forward model and analytical Jacobian.
 
 Key algorithmic improvements over legacy `scipy_smex_legacy.py`:
   1. Detailed-balance symmetrization (S_sym = D^{-1/2} S): the symmetric propagator satisfies
@@ -7,7 +31,7 @@ Key algorithmic improvements over legacy `scipy_smex_legacy.py`:
      error < 1e-7 across all physiological & preclinical regimes).
   3. Closed-form overflow- and singularity-free 2x2 symmetric matrix exponential and its EXACT
      analytical Frechet derivative Jacobian (fixing the diverging 6-term BCH series in legacy `expansion()`).
-  4. Optional Numba JIT + parallel batching when `numba` is installed (`pip install graymatter_swissknife[fast]`),
+  4. Optional Numba JIT + parallel batching when `numba` is installed (`pip install "graymatter_swissknife[fast]"`),
      with a mathematically identical vectorized pure-NumPy fallback when `numba` is unavailable.
   5. Native support for scalar or per-shell variable `small_delta` and arbitrary N-D broadcastable shapes.
 """

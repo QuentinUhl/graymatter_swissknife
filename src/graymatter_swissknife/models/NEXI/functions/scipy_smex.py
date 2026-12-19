@@ -1,4 +1,22 @@
-"""Drop-in SMEX forward model & Jacobian interface backed by the fast exact SMEX-2 solver (`smex_fast.py`).
+"""
+Apache-2.0 license
+
+Copyright (c) 2023-2026 Quentin Uhl, Ileana O. Jelescu
+
+Please cite:
+"Diffusion time dependence, power-law scaling, and exchange in gray matter"
+Jonas L. Olesen, Leif Østergaard, Noam Shemesh, Sune N. Jespersen
+NeuroImage, Volume 251, 118976 (2022).
+https://doi.org/10.1016/j.neuroimage.2022.118976
+
+"Human gray matter microstructure mapped using neurite exchange imaging (NEXI) on a clinical scanner"
+Quentin Uhl, Tommaso Pavan, Thorsten Feiweier, Gian Franco Piredda, Ileana O. Jelescu
+Imaging Neuroscience (2025).
+https://doi.org/10.1162/IMAG.a.32
+
+---
+
+Drop-in SMEX forward model & Jacobian interface backed by the fast exact SMEX solver (`smex_fast.py`).
 
 The original pre-v2.0.0 SciPy implementation is preserved unmodified in `scipy_smex_legacy.py`.
 """
