@@ -30,6 +30,19 @@ pip install numpy nibabel tqdm joblib scipy xgboost scikit-learn matplotlib
 pip install graymatter_swissknife
 ```
 
+For maximum speed on finite-pulse `SMEX` / `SANDIX` (optional Numba JIT acceleration, ~150–270× faster than legacy `SMEX`):
+
+```console
+pip install "graymatter_swissknife[fast]"
+```
+
+> **What's new in v2.0.0 — Improved `SMEX` solver, optional `TRF`/`LM` optimizers & `GEM` removal**
+>
+> - **Faster & exact `SMEX` (now default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: replaced the original RK45 + truncated 6-term BCH Jacobian with detailed-balance Pulse-1 symmetrization, 4th-order Commutator-Free Magnus integration (`CF4:2`, adaptive stepping, error `< 1e-7`), and an **exact analytical Fréchet derivative Jacobian**. This eliminates Jacobian-induced `L-BFGS-B` convergence failures at high $b D_i$ and accelerates evaluation by **~30–50× in pure NumPy** and **~150–270× with optional `numba`**.
+> - **Legacy `SMEX` preserved for reproducibility**: the original pre-v2.0.0 implementation remains available via `model_name='SmexLegacy'` (`SmexLegacy` / `SmexRiceMeanLegacy`, or `Smex(backend="legacy")` and `scipy_smex_legacy.py`). Exact codebases used in prior publications are also frozen at git tag **`v1.4.3`**.
+> - **Optional NLS optimizers**: `L-BFGS-B` remains the default (`nls_optimizer='l-bfgs-b'`), with Trust-Region Reflective (`nls_optimizer='trf'`) and projected Levenberg–Marquardt (`nls_optimizer='lm'`) now available as options.
+> - **Removal of `GEM`**: `Gem` and `GemRiceMean` have been removed in v2.0.0 — see the note below.
+
 ## Usage
 
 ### Estimate Gray Matter microstructure model parameters
@@ -41,7 +54,7 @@ from graymatter_swissknife import estimate_model
 estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_noisemap_path, out_path)
 ```
 
-`model_name`: Choose your gray matter model between `'Nexi'` (or `'Nexi_Narrow_Pulses_Approximation'`), `'Smex'` (or `'Nexi_Wide_Pulses'`), `'Sandi'`, `'Sandix'` and `'Gem'`.
+`model_name`: Choose your gray matter model between `'Nexi'` (or `'Nexi_Narrow_Pulses_Approximation'`), `'Smex'` (or `'Nexi_Wide_Pulses'`), `'SmexLegacy'` (original pre-v2.0.0 SMEX implementation), `'Sandi'`, and `'Sandix'`. (`'NexiDot'` is also available.)
 
 `dwi_path`: The path to the diffusion-weighted image (DWI) data in NIfTI format. This data contains the preprocessed diffusion-weighted volumes acquired from your imaging study.
 
@@ -62,6 +75,8 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 `fixed_parameters` (Optional): Allows to fix some parameters of the model if not set to None. Tuple of fixed parameters for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). Example of use: Fix $D_i$ to 2.0µm²/ms and $D_e$ to 1.0µm²/ms in the NEXI model by specifying fixed_parameters=(None, 2.0 , 1.0, None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$]. 
 
 `adjust_parameter_limits` (Optional): Allows to redefine some parameter limits of the model if not set to None. Tuple of adjusted parameter limits for the model. The tuple must have the same length as the number of parameters of the model (with or without noise correction). This will have no effect on the fixed parameters (if set in fixed_parameters). Example of use: Fix $D_i$ limits to (1.5-2.5)µm²/ms and $D_e$ to (0.5-1.5)µm²/ms in the NEXI model by specifying fixed_parameters=(None, (1.5, 2.5) , (0.5, 1.5), None). For $NEXI$ and $SMEX$, the parameter order is always [tₑₓ, $D_i$, $D_e$, $f$].
+
+`nls_optimizer` (Optional): Optimization algorithm used for Non-Linear Least Squares (`'l-bfgs-b'` by default, or `'trf'` for Trust-Region Reflective and `'lm'` for projected Levenberg–Marquardt).
 
 `n_cores`: Number of cores to use for the parallelization. If -1, all available cores are used. The default is -1.
 
@@ -88,9 +103,13 @@ The Non-Linear Least Squares method is preferred for the most accurate estimates
 
 `force_cpu` (Optional): Boolean option to be used only if your training has failed for lack of space on your GPU.
 
-### Gray Matter microstructure models description from the Generalized Exchange Model
+### Note on the removal of `GEM` (v2.0.0)
 
-![](images/GM_models_from_GEM.png)
+> **Why was `GEM` removed?**
+>
+> The `GEM` implementation previously included in `v1.4.3` combined a finite-radius Gaussian-phase sphere approximation with a Kärger exchange model. Further physical validation showed that this exchanging-sphere approximation breaks down systematically whenever the intracellular diffusive timescale $R^2 / (15 D)$ is comparable to $t_{\text{ex}}$ or at moderate-to-high $q R$, leading to inaccurate forward signals and biased parameter estimates.
+>
+> Rather than keeping a physically flawed model in the toolbox, `GEM` has been removed as of `v2.0.0` (the historical implementation remains accessible at git tag `v1.4.3` for strict reproducibility). A physically exact formulation for exchanging spherical compartments may be released in a separate, dedicated repository in the future.
 
 ## Prerequisites
 

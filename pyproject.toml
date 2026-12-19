@@ -5,10 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "graymatter_swissknife"
 dynamic = ["version"]
-description = 'Gray Matter Swiss Knife : Generalized Exchange Model estimators for diffusion MRI'
+description = 'Gray Matter Swiss Knife : Microstructure model estimators for gray matter diffusion MRI'
 readme = "README.md"
 requires-python = ">=3.7"
 license = "Apache-2.0"
+
+[project.optional-dependencies]
+fast = [
+  "numba",
+]
 keywords = [
   "mri",
   "microstructure",
