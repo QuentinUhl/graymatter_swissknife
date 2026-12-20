@@ -8,20 +8,23 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=2000"]
       - id: end-of-file-fixer
-        exclude: ^tests/graymatter_swissknife/data/
+        exclude: ^(tests/graymatter_swissknife/data/|src/graymatter_swissknife/models/legacy/.*_legacy\.py$)
       - id: trailing-whitespace
-        exclude: ^tests/graymatter_swissknife/data/
+        exclude: ^(tests/graymatter_swissknife/data/|src/graymatter_swissknife/models/legacy/.*_legacy\.py$)
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix"]
+        exclude: ^src/graymatter_swissknife/models/legacy/.*_legacy\.py$
       - id: ruff-format
         types_or: [python, pyi]
+        exclude: ^src/graymatter_swissknife/models/legacy/.*_legacy\.py$
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.5.0
     hooks:
       - id: mypy
         args: ["--config-file=pyproject.toml"]
+        exclude: ^src/graymatter_swissknife/models/legacy/.*_legacy\.py$

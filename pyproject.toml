@@ -134,7 +134,7 @@ all = [
 target-version = "py311"
 line-length = 120
 exclude = [
-  "src/graymatter_swissknife/models/NEXI/functions/scipy_smex_legacy.py",
+  "src/graymatter_swissknife/models/legacy",
 ]
 
 [tool.ruff.format]
@@ -179,6 +179,7 @@ warn_unused_ignores = true
 check_untyped_defs = false
 exclude = [
   "src/graymatter_swissknife/deprecated",
+  "src/graymatter_swissknife/models/legacy",
 ]
 
 [tool.coverage.run]
