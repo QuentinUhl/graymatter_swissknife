@@ -68,6 +68,49 @@ def _gl_01(n_gl: int):
     return eps, w_gl
 
 
+@lru_cache(maxsize=16)
+def _gl_01_sq(n_gl: int):
+    """Cached squared Gauss-Legendre nodes `eps^2` and weights `w_gl` on [0, 1]."""
+    eps, w_gl = _gl_01(n_gl)
+    return np.ascontiguousarray(eps * eps, dtype=np.float64), w_gl
+
+
+def _prep_smex_inputs(b, Delta, small_delta):
+    """Fast-path broadcast of `(b, Delta, small_delta)` to contiguous 1D float64 arrays."""
+    is_scalar = np.isscalar(b) and np.isscalar(Delta) and np.isscalar(small_delta)
+    if (
+        isinstance(b, np.ndarray)
+        and isinstance(Delta, np.ndarray)
+        and b.ndim == 1
+        and b.shape == Delta.shape
+        and b.dtype == np.float64
+        and Delta.dtype == np.float64
+        and b.flags["C_CONTIGUOUS"]
+        and Delta.flags["C_CONTIGUOUS"]
+    ):
+        if np.isscalar(small_delta):
+            return b, Delta, np.full(b.shape[0], float(small_delta), dtype=np.float64), b.shape, False
+        if (
+            isinstance(small_delta, np.ndarray)
+            and small_delta.shape == b.shape
+            and small_delta.dtype == np.float64
+            and small_delta.flags["C_CONTIGUOUS"]
+        ):
+            return b, Delta, small_delta, b.shape, False
+    bs, Dls, dls = np.broadcast_arrays(
+        np.atleast_1d(np.asarray(b, dtype=np.float64)),
+        np.atleast_1d(np.asarray(Delta, dtype=np.float64)),
+        np.atleast_1d(np.asarray(small_delta, dtype=np.float64)),
+    )
+    return (
+        np.ascontiguousarray(bs.ravel(), dtype=np.float64),
+        np.ascontiguousarray(Dls.ravel(), dtype=np.float64),
+        np.ascontiguousarray(dls.ravel(), dtype=np.float64),
+        bs.shape,
+        is_scalar,
+    )
+
+
 def _choose_n_steps_py(n_steps: int, dl: float, q2m: float, Di: float, De: float, inv_tex: float) -> int:
     if n_steps > 0:
         return int(n_steps)
@@ -854,19 +897,9 @@ def smex_fast_signal_and_jacobian(tex, Di, De, fi, b, Delta, small_delta, n_gl=2
     jacobian : ndarray
         Partial derivatives w.r.t. `[tex, Di, De, fi]` with trailing axis of length 4.
     """
-    is_scalar = np.isscalar(b) and np.isscalar(Delta) and np.isscalar(small_delta)
-    bs, Dls, dls = np.broadcast_arrays(
-        np.atleast_1d(np.asarray(b, dtype=np.float64)),
-        np.atleast_1d(np.asarray(Delta, dtype=np.float64)),
-        np.atleast_1d(np.asarray(small_delta, dtype=np.float64)),
-    )
-    out_shape = bs.shape
-    bs_f = np.ascontiguousarray(bs.ravel(), dtype=np.float64)
-    Dls_f = np.ascontiguousarray(Dls.ravel(), dtype=np.float64)
-    dls_f = np.ascontiguousarray(dls.ravel(), dtype=np.float64)
+    bs_f, Dls_f, dls_f, out_shape, is_scalar = _prep_smex_inputs(b, Delta, small_delta)
 
-    eps, w_gl = _gl_01(n_gl)
-    eps2 = np.ascontiguousarray(eps * eps, dtype=np.float64)
+    eps2, w_gl = _gl_01_sq(n_gl)
     nb_flag = HAS_NUMBA if use_numba is None else (bool(use_numba) and HAS_NUMBA)
 
     if nb_flag:

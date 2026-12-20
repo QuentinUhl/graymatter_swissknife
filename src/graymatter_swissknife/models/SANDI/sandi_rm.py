@@ -5,7 +5,7 @@ import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .sandi import Sandi
 from .functions.scipy_sandi import sandi_signal_from_vector, sandi_jacobian_from_vector
-from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian, broad6
+from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
 
 
 class SandiRiceMean(MicroStructModel):
@@ -81,9 +81,9 @@ class SandiRiceMean(MicroStructModel):
         diff = sandi_rm_signal_vec - signal_gt
         mse = float(np.sum(np.square(diff)))
         if acq_parameters.ndim == 1:
-            mse_jacobian = np.sum(2 * sandi_rm_vec_jac * broad6(diff), axis=0)
+            mse_jacobian = 2.0 * (diff @ sandi_rm_vec_jac)
         elif acq_parameters.ndim == 2:
-            mse_jacobian = np.sum(2 * sandi_rm_vec_jac * broad6(diff), axis=(0, 1))
+            mse_jacobian = np.sum(2.0 * sandi_rm_vec_jac * diff[..., np.newaxis], axis=(0, 1))
         else:
             raise NotImplementedError
         return mse, mse_jacobian

@@ -101,23 +101,29 @@ def sandi_signal_batch(params, b, delta, small_delta):
 
 
 def sandi_jacobian(Di, De, f, rs, fs, b, delta, small_delta):
-    # s_sphere = sphere_murdaycotts(rs, 3, b, delta, small_delta)
-    s_neurite = neurite_signal(Di, b)
-    s_extracellular = extracellular_signal(De, b)
-    s_sphere, s_sphere_jac = sphere_jacobian(rs, 3, b, delta, small_delta)
-    s_neurite_jac = neurite_jacobian(Di, b)
-    s_extracellular_jac = extracellular_jacobian(De, b)
-    signal = f * (fs * s_sphere + (1 - fs) * s_neurite) + (1 - f) * s_extracellular
-    jacobian = np.stack(
-        [
-            f * (1 - fs) * s_neurite_jac,
-            (1 - f) * s_extracellular_jac,
-            fs * s_sphere + (1 - fs) * s_neurite - s_extracellular,
-            f * fs * s_sphere_jac,
-            f * (s_sphere - s_neurite),
-        ],
-        axis=-1,
+    b_arr = np.asarray(b, dtype=np.float64)
+    # Compute neurite (erf) and extracellular (exp) signals and derivatives in one pass each
+    bd = b_arr * Di
+    nz = bd != 0.0
+    sqrt_bd = np.sqrt(np.where(nz, bd, 1.0))
+    erf_sqrt_bd = np.where(nz, scipy.special.erf(sqrt_bd), 0.0)
+    s_neurite = np.where(nz, (0.5 * np.sqrt(np.pi)) * erf_sqrt_bd / sqrt_bd, 1.0)
+    s_neurite_jac = np.where(
+        nz,
+        (np.exp(-bd) - s_neurite) / (2.0 * Di),
+        0.0,
     )
+    s_extracellular = np.exp(-b_arr * De)
+    s_extracellular_jac = -b_arr * s_extracellular
+    s_sphere, s_sphere_jac = sphere_jacobian(rs, 3.0, b_arr, delta, small_delta)
+
+    signal = f * (fs * s_sphere + (1.0 - fs) * s_neurite) + (1.0 - f) * s_extracellular
+    jacobian = np.empty(signal.shape + (5,), dtype=np.float64)
+    jacobian[..., 0] = f * (1.0 - fs) * s_neurite_jac
+    jacobian[..., 1] = (1.0 - f) * s_extracellular_jac
+    jacobian[..., 2] = fs * s_sphere + (1.0 - fs) * s_neurite - s_extracellular
+    jacobian[..., 3] = f * fs * s_sphere_jac
+    jacobian[..., 4] = f * (s_sphere - s_neurite)
     return signal, jacobian
 
 
@@ -139,9 +145,9 @@ def sandi_mse_and_jacobian(param, b, delta, small_delta, Y, protocol_ndim=2):
     diff = sandi_vec - Y
     mse = float(np.sum(np.square(diff)))
     if protocol_ndim == 1:
-        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(diff), axis=0)
+        mse_jacobian = 2.0 * (diff @ sandi_vec_jac)
     elif protocol_ndim == 2:
-        mse_jacobian = np.sum(2 * sandi_vec_jac * broad5(diff), axis=(0, 1))
+        mse_jacobian = np.sum(2.0 * sandi_vec_jac * diff[..., np.newaxis], axis=(0, 1))
     else:
         raise NotImplementedError
     return mse, mse_jacobian

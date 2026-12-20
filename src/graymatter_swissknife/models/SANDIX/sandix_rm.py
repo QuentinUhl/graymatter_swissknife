@@ -4,7 +4,7 @@
 import numpy as np
 from ...models.microstructure_models import MicroStructModel
 from .sandix import Sandix
-from .functions.scipy_sandix import sandix_signal_from_vector, sandix_concatenated_from_vector, broad7
+from .functions.scipy_sandix import sandix_signal_from_vector, sandix_concatenated_from_vector
 from ...models.noise.rice_mean import rice_mean, rice_mean_and_jacobian
 
 
@@ -83,9 +83,9 @@ class SandixRiceMean(MicroStructModel):
         diff = sandix_rm_signal_vec - signal_gt
         mse = float(np.sum(np.square(diff)))
         if acq_parameters.ndim == 1:
-            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(diff), axis=0)
+            mse_jacobian = 2.0 * (diff @ sandix_rm_vec_jac)
         elif acq_parameters.ndim == 2:
-            mse_jacobian = np.sum(2 * sandix_rm_vec_jac * broad7(diff), axis=(0, 1))
+            mse_jacobian = np.sum(2.0 * sandix_rm_vec_jac * diff[..., np.newaxis], axis=(0, 1))
         else:
             raise NotImplementedError
         return mse, mse_jacobian
