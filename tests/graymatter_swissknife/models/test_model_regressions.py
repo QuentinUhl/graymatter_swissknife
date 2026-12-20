@@ -546,3 +546,41 @@ def test_cli_dispatcher_and_new_flags(tmp_path):
         ["Smex", "dwi.nii.gz", "dwi.bval", "dwi.delta", "noise.nii.gz", "out_dir", "--seed", "42"]
     )
     assert args.seed == 42
+
+
+def test_sphere_numba_and_numpy_exact_match():
+    """Fused Numba and pure-NumPy Murday-Cotts sphere kernels match to < 1e-14 (including b=0 and 2D)."""
+    from graymatter_swissknife.models.struct_functions.scipy_sphere import HAS_NUMBA
+
+    b_1d = np.array([0.0, 1.0, 3.0, 6.0, 10.0], dtype=float)
+    bd_1d = np.array([20.0, 20.0, 20.0, 45.0, 45.0], dtype=float)
+    sd_1d = np.array([5.0, 5.0, 8.0, 12.0, 16.5], dtype=float)
+
+    for r in (2.5, 8.5, 22.0):
+        s_np = sphere_murdaycotts(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=False)
+        sj_np, j_np = sphere_jacobian(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=False)
+        sm_np, jr_np, jd_np = moving_d0_sphere_jacobian(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=False)
+        assert s_np[0] == pytest.approx(1.0)
+        assert j_np[0] == pytest.approx(0.0)
+        np.testing.assert_allclose(sj_np, s_np, rtol=1e-14, atol=1e-15)
+        np.testing.assert_allclose(sm_np, s_np, rtol=1e-14, atol=1e-15)
+        np.testing.assert_allclose(jr_np, j_np, rtol=1e-14, atol=1e-15)
+
+        if HAS_NUMBA:
+            s_nb = sphere_murdaycotts(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=True)
+            sj_nb, j_nb = sphere_jacobian(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=True)
+            sm_nb, jr_nb, jd_nb = moving_d0_sphere_jacobian(r, 3.0, b_1d, bd_1d, sd_1d, use_numba=True)
+            np.testing.assert_allclose(s_nb, s_np, rtol=1e-14, atol=1e-15)
+            np.testing.assert_allclose(sj_nb, sj_np, rtol=1e-14, atol=1e-15)
+            np.testing.assert_allclose(j_nb, j_np, rtol=1e-14, atol=1e-15)
+            np.testing.assert_allclose(sm_nb, sm_np, rtol=1e-14, atol=1e-15)
+            np.testing.assert_allclose(jr_nb, jr_np, rtol=1e-14, atol=1e-15)
+            np.testing.assert_allclose(jd_nb, jd_np, rtol=1e-14, atol=1e-15)
+
+    # Scalar & 2D shapes
+    s_sc, j_sc = sphere_jacobian(7.0, 3.0, 5.0, 30.0, 10.0)
+    assert np.isscalar(s_sc) and np.isscalar(j_sc)
+    b_2d = np.array([[1.0, 5.0], [2.5, 10.0]])
+    bd_2d = np.array([[20.0, 20.0], [45.0, 45.0]])
+    s2, j2 = sphere_jacobian(7.0, 3.0, b_2d, bd_2d, 5.0)
+    assert s2.shape == (2, 2) and j2.shape == (2, 2)
