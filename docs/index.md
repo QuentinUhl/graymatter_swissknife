@@ -11,8 +11,8 @@
 
 It provides end-to-end powder averaging, Rician noise-floor correction, grid-search initialization, Non-Linear Least Squares (`L-BFGS-B`, `TRF`, projected `LM`), and optional XGBoost acceleration for:
 
-- **NEXI** (Neurite Exchange Imaging — narrow-pulse approximation)
-- **SMEX** (Standard Model with Exchange — finite gradient pulses)
+- **NEXI** (Neurite Exchange Imaging, narrow-pulse approximation)
+- **SMEX** (Standard Model with Exchange, finite gradient pulses)
 - **SANDI** (Soma And Neurite Density Imaging)
 - **SANDIX** (Soma And Neurite Density Imaging with eXchange)
 
@@ -21,11 +21,11 @@ It provides end-to-end powder averaging, Rician noise-floor correction, grid-sea
   <figcaption>Compartmental overview of the gray matter microstructure models available in <code>graymatter_swissknife</code>.</figcaption>
 </figure>
 
-!!! info "What's new in v2.0.0"
-    - **`SMEX fast` (most notable update — default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: resolves pre-v2.0.0 Jacobian and convergence issues at high $b D_i$ via detailed-balance symmetrization, 4th-order Commutator-Free Magnus (`CF4:2`), and an exact analytical Fréchet Jacobian (**~30–50× faster in NumPy**, **~150–270× faster with `numba`**). The original SciPy solver remains available as `SmexLegacy` (`Smex(backend="legacy")`) and at git tag **`v1.4.3`**.
-    - **Exact accelerations across every model**: `NEXI fast` 32-point Gauss–Legendre kernels (**~140–370× faster** for `Nexi` and `NexiDot`), batched dictionary evaluation and single-pass `jac=True` for `Sandi` and `Sandix`, shared cubic-Hermite Rician lookup (**~350× faster**), log-spaced $t_{\text{ex}}$/$r_s$ grids with $D_i \ge D_e$ pre-filtering, and chunked parallel NLS — see [Fast Solvers & Performance](guides/solvers.md).
+!!! highlight "What's new in v2.0.0"
+    - **`SMEX fast` (most notable update, default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: resolves pre-v2.0.0 Jacobian and convergence issues at high $b D_i$ via detailed-balance symmetrization, 4th-order Commutator-Free Magnus (`CF4:2`), and an exact analytical Fréchet Jacobian (**~30–50× faster in NumPy**, **~150–270× faster with `numba`**). The original SciPy solver remains available as `SmexLegacy` (`Smex(backend="legacy")`) and at git tag **`v1.4.3`**.
+    - **Exact accelerations across every model**: `NEXI fast` 32-point Gauss–Legendre kernels (**~140–370× faster** for `Nexi` and `NexiDot`), batched dictionary evaluation and single-pass `jac=True` for `Sandi` and `Sandix`, shared cubic-Hermite Rician lookup (**~350× faster**), log-spaced $t_{\text{ex}}$/$r_s$ grids with $D_i \ge D_e$ pre-filtering, and chunked parallel NLS (see [Fast Solvers & Performance](guides/solvers.md)).
     - **New fitting & workflow features**: optional `nls_optimizer` (`"l-bfgs-b"` default, `"trf"`, `"lm"`), multi-$\delta$ (`.sdelta`) protocol support, reproducible `seed`, standalone `clean_bvalues` / `gmsk clean-bvals` helper, and `gmsk` CLI entry points.
-    - **Removal of `GEM`**: see [Models — Removal of GEM](models.md#removal-of-gem-in-v200) and [Changelog & Migration](changelog.md).
+    - **Removal of `GEM`**: see [Models: Removal of GEM](models.md#removal-of-gem-in-v200) and [Changelog & Migration](changelog.md).
 
 ## Installation
 
@@ -37,7 +37,7 @@ Requires **Python ≥ 3.11**.
     pip install "graymatter_swissknife[fast]"
     ```
 
-    Installs `numba` for maximum throughput across `NEXI`, `SMEX`, `NEXI-Dot`, `SANDI`, `SANDIX`, and Rician grid search — fitting a full 2 mm human cortex takes **~35 s to 6 min on a personal PC** (no HPC required). Add `[all]` instead of `[fast]` if you also use optional XGBoost fitting.
+    Installs `numba` for maximum throughput across `NEXI`, `SMEX`, `NEXI-Dot`, `SANDI`, `SANDIX`, and Rician grid search: fitting a full 2 mm human cortex takes **~35 s to 6 min on a personal PC** (no HPC required). Add `[all]` instead of `[fast]` if you also use optional XGBoost fitting.
 
 === "Standard (pure NumPy / SciPy)"
 
@@ -109,5 +109,5 @@ If you use `graymatter_swissknife` in your research, please cite:
 
 The following publicly available human multi-shell, multi-diffusion-time dMRI datasets were acquired in our studies and analyzed with `graymatter_swissknife`. They provide **pre-fit** dMRI data (rather than pre-computed model fits) and can be used as benchmark datasets to test or reproduce the fitting pipeline:
 
-- **Connectome 2.0 NEXI dataset** (*Uhl et al., Imaging Neuroscience 2026*): [OpenNeuro `ds008771`](https://openneuro.org/datasets/ds008771) — ultra-high-gradient human gray matter dMRI dataset (BIDS format).
-- **Clinical 3T NEXI & MWF dataset** (*Uhl et al., Imaging Neuroscience 2025*): [Zenodo record `22286444`](https://zenodo.org/records/22286444) — human 3T NEXI and myelin water fraction (MWF) imaging dataset.
+- **Connectome 2.0 NEXI dataset** (*Uhl et al., Imaging Neuroscience 2026*): [OpenNeuro `ds008771`](https://openneuro.org/datasets/ds008771) (ultra-high-gradient human gray matter dMRI dataset, BIDS format).
+- **Clinical 3T NEXI & MWF dataset** (*Uhl et al., Imaging Neuroscience 2025*): [Zenodo record `22286444`](https://zenodo.org/records/22286444) (human 3T NEXI and myelin water fraction imaging dataset).

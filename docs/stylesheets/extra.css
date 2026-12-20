@@ -73,3 +73,21 @@ div.doc-contents:not(.first) {
   border-left: 3px solid var(--md-primary-fg-color);
   border-radius: 0.35rem;
 }
+
+/* Orange flame highlight admonition */
+.md-typeset .admonition.highlight,
+.md-typeset details.highlight {
+  border-color: #e08b26;
+}
+
+.md-typeset .highlight > .admonition-title,
+.md-typeset .highlight > summary {
+  background-color: rgba(224, 139, 38, 0.12);
+}
+
+.md-typeset .highlight > .admonition-title::before,
+.md-typeset .highlight > summary::before {
+  background-color: #e08b26;
+  -webkit-mask-image: var(--md-admonition-icon--tip);
+  mask-image: var(--md-admonition-icon--tip);
+}

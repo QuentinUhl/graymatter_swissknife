@@ -1,6 +1,6 @@
 # Fast Solvers & Performance
 
-Starting in **v2.0.0**, `graymatter_swissknife` ships exact, accelerated forward and Jacobian solvers (**`NEXI fast`** and **`SMEX fast`**) together with a cubic-Hermite Rician lookup table, an optimized multi-dimensional grid search, and chunked parallel NLS. All accelerations evaluate the **exact same biophysical equations** as `v1.4.3` — no surrogate approximations are introduced.
+Starting in **v2.0.0**, `graymatter_swissknife` ships exact, accelerated forward and Jacobian solvers (**`NEXI fast`** and **`SMEX fast`**) together with a cubic-Hermite Rician lookup table, an optimized multi-dimensional grid search, and chunked parallel NLS. All accelerations evaluate the **exact same biophysical equations** as `v1.4.3` (no surrogate approximations are introduced).
 
 Install optional `numba` JIT acceleration for maximum speed:
 
@@ -71,13 +71,12 @@ model = Smex(backend="legacy")  # identical to SmexLegacy()
 - **Optimized multi-dimensional grid search** (`gridsearch.py`): samples strictly positive scale parameters (`t_ex`, `rs`) in log-space (`geomspace`), pre-filters unphysical $D_i < D_e$ grid points before dictionary evaluation, uses balanced per-model resolutions, and matches noiseless/Rician dictionaries via fused parallel Numba kernels.
 - **Chunked parallel NLS** (`nls.py`): dispatches contiguous voxel chunks across workers instead of one IPC task per voxel, with optional deterministic per-voxel seeding (`seed=...`) invariant to `n_cores`.
 
-### Real-World Single-Subject Runtimes (No HPC Required)
+!!! highlight "Runs on a personal PC (no HPC required!)"
+    Measured with `graymatter_swissknife[fast]` on real 2.0 mm isotropic human multi-shell dMRI datasets (Connectom 2.0 15 shells & 3T Prisma 16 shells, Rician-corrected `*RiceMean`, `L-BFGS-B`, 24-core personal desktop; multiply by ~2–3× on an 8-core laptop):
 
-Measured with `graymatter_swissknife[fast]` on real 2.0 mm isotropic human multi-shell dMRI datasets (Connectom 2.0 15 shells & 3T Prisma 16 shells, Rician-corrected `*RiceMean`, `L-BFGS-B`, 24-core personal desktop; multiply by ~2–3× on an 8-core laptop):
-
-| Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
-| :--- | :---: | :---: |
-| **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
-| **`SandiRiceMean`** | **~1 – 1.5 min** | **~3 – 3.5 min** |
-| **`SmexRiceMean`** | **~1.5 – 2.5 min** | **~3.5 – 5.5 min** |
-| **`SandixRiceMean`** | **~3 – 6 min** *(~3 – 5 min with `nls_optimizer="trf"`)* | **~7 – 14 min** *(~7 – 11 min with `"trf"`)* |
+    | Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
+    | :--- | :---: | :---: |
+    | **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
+    | **`SandiRiceMean`** | **~1 – 1.5 min** | **~3 – 3.5 min** |
+    | **`SmexRiceMean`** | **~1.5 – 2.5 min** | **~3.5 – 5.5 min** |
+    | **`SandixRiceMean`** | **~3 – 6 min** *(~3 – 5 min with `nls_optimizer="trf"`)* | **~7 – 14 min** *(~7 – 11 min with `"trf"`)* |
