@@ -1,13 +1,15 @@
 # Gray Matter Microstructure models estimator for diffusion MRI
 
 [![PyPI - Version](https://img.shields.io/pypi/v/graymatter_swissknife.svg)](https://pypi.org/project/graymatter_swissknife)
-[![PyPI - Downloads](https://img.shields.io/pypi/dm/graymatter_swissknife)](#)
-[![GitHub](https://img.shields.io/github/license/QuentinUhl/graymatter_swissknife)](#)
-[![GitHub top language](https://img.shields.io/github/languages/top/QuentinUhl/graymatter_swissknife?color=lightgray)](#)
+[![PyPI - Downloads](https://img.shields.io/pypi/dm/graymatter_swissknife)](https://pypi.org/project/graymatter_swissknife)
+[![License](https://img.shields.io/github/license/QuentinUhl/graymatter_swissknife)](https://github.com/QuentinUhl/graymatter_swissknife/blob/main/LICENSE)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/graymatter_swissknife.svg)](https://pypi.org/project/graymatter_swissknife)
 [![CI](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml/badge.svg)](https://github.com/QuentinUhl/graymatter_swissknife/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-MkDocs%20Material-4b5e8a.svg)](https://quentinuhl.github.io/graymatter_swissknife/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
 -----
 
