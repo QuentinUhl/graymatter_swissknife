@@ -1,6 +1,6 @@
 # Changelog & Migration Guide
 
-## v2.0.1
+## v2.1.0
 
 - **Accelerated `SANDI` & `SANDIX` (fused Murday–Cotts sphere kernel)**:
     - Precomputed spherical Bessel roots/weights and added fused Numba/NumPy kernels in `scipy_sphere.py` (exact to `< 1e-14`, ~10× faster sphere signal + derivative evaluation).
