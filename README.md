@@ -40,7 +40,8 @@ pip install "graymatter_swissknife[fast]"   # recommended (Numba JIT)
 pip install "graymatter_swissknife[all]"    # Numba JIT + XGBoost ML extras
 ```
 
-> 🔥 **What's new in v2.0.0: Fast exact solvers across all models (`SMEX fast`, `NEXI fast`, `SANDI`/`SANDIX`), `TRF`/`LM` optimizers & `GEM` removal**
+> [!IMPORTANT]
+> 🔥 **What's new in v2.x: Fast exact solvers across all models (`SMEX fast`, `NEXI fast`, `SANDI`/`SANDIX`), `TRF`/`LM` optimizers & `GEM` removal**
 >
 > - **`SMEX fast` (most notable update, default for `Smex`, `SmexRiceMean`, `Sandix`, `SandixRiceMean`)**: fixes the pre-v2.0.0 Jacobian & convergence issues at high $b D_i$ by replacing RK45 + truncated 6-term BCH with detailed-balance Pulse-1 symmetrization, 4th-order Commutator-Free Magnus (`CF4:2`, error `< 1e-7`), and an **exact analytical Fréchet Jacobian** (**~30–50× faster in NumPy**, **~150–270× faster with optional `numba`**). Legacy `SMEX` remains available via `model_name='SmexLegacy'` (`Smex(backend="legacy")`) and git tag **`v1.4.3`**.
 > - **Accelerated solvers & grid search across every model**: `NEXI fast` exact 32-point Gauss–Legendre kernels (**~140–370× faster** for `Nexi` and `NexiDot`), batched dictionary evaluation and single-pass `jac=True` for `Sandi` and `Sandix`, shared cubic-Hermite Rician lookup (**~350× faster**), log-spaced $t_{\text{ex}}$/$r_s$ grids with $D_i \ge D_e$ pre-filtering, and chunked parallel NLS.
@@ -96,6 +97,7 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 **Command-line interface:** After installation, you can also run commands directly from the shell via `gmsk estimate ...`, `gmsk estimate-noiseless ...`, `gmsk powder-average ...`, or `gmsk clean-bvals ...` (or `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`).
 
+> [!TIP]
 > 🔥 **Runs on a personal PC (no HPC required!)**
 >
 > With the v2.0+ accelerated Numba solvers (`pip install "graymatter_swissknife[fast]"`), full single-subject fits run in **under a minute to a few minutes on a standard personal desktop or laptop**: no cluster or GPU needed (an HPC is only helpful for large multi-subject cohorts).
@@ -132,6 +134,7 @@ The Non-Linear Least Squares method is preferred for the most accurate, unbiased
 
 ### Note on the removal of `GEM` (v2.0.0)
 
+> [!WARNING]
 > **Why was `GEM` removed?**
 >
 > The `GEM` implementation previously included in `v1.4.3` combined a finite-radius Gaussian-phase sphere approximation with a Kärger exchange model. Further physical validation showed that this exchanging-sphere approximation breaks down systematically whenever the intracellular diffusive timescale $R^2 / (15 D)$ is comparable to $t_{\text{ex}}$ or at moderate-to-high $q R$, leading to inaccurate forward signals and biased parameter estimates.
