@@ -62,8 +62,20 @@ model = Smex(backend="legacy")  # identical to SmexLegacy()
 
 ---
 
-## Rician LUT, Grid Search & Parallel NLS
+## Murday–Cotts Sphere (`SANDI` / `SANDIX`), Rician LUT & Parallel NLS
 
+- **Fused Numba/NumPy Murday–Cotts sphere kernel** (`scipy_sphere.py`): precomputes the 63 spherical Bessel roots and weights once at import and evaluates signal and analytical radius derivative in a single pass using 3 exponentials instead of 8 (~10× faster sphere evaluation, **~2.5–2.7× faster** end-to-end NLS for `SandiRiceMean` and `SandixRiceMean`, exact to `< 1e-14`).
 - **Shared cubic-Hermite Rician LUT** (`rice_mean.py`): evaluates both $\mathrm{rice\_mean}(\nu, \sigma)$ and its derivative $\partial\mathrm{rice\_mean}/\partial\nu$ without calling `scipy.special.hyp1f1` at runtime (max relative error `< 2e-12` everywhere on $[0, \infty)$), accelerating Rician grid lookup by **~350×** and speeding up `*RiceMean` NLS iterations.
 - **Optimized multi-dimensional grid search** (`gridsearch.py`): samples strictly positive scale parameters (`t_ex`, `rs`) in log-space (`geomspace`), pre-filters unphysical $D_i < D_e$ grid points before dictionary evaluation, uses balanced per-model resolutions, and matches noiseless/Rician dictionaries via fused parallel Numba kernels.
 - **Chunked parallel NLS** (`nls.py`): dispatches contiguous voxel chunks across workers instead of one IPC task per voxel, with optional deterministic per-voxel seeding (`seed=...`) invariant to `n_cores`.
+
+### Real-World Single-Subject Runtimes (No HPC Required)
+
+Measured with `graymatter_swissknife[fast]` on real 2.0 mm isotropic human multi-shell dMRI datasets (Connectom 2.0 15 shells & 3T Prisma 16 shells, Rician-corrected `*RiceMean`, `L-BFGS-B`, 24-core personal desktop; multiply by ~2–3× on an 8-core laptop):
+
+| Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
+| :--- | :---: | :---: |
+| **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
+| **`SandiRiceMean`** | **~45 s – 1.5 min** | **~2 – 3.5 min** |
+| **`SmexRiceMean`** | **~1 – 3.5 min** | **~3.5 – 9 min** |
+| **`SandixRiceMean`** | **~2 – 4 min** *(even faster with `nls_optimizer="trf"`)* | **~5 – 10 min** |

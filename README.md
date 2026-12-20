@@ -96,11 +96,20 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 
 **Command-line interface:** After installation, you can also run commands directly from the shell via `gmsk estimate ...`, `gmsk estimate-noiseless ...`, `gmsk powder-average ...`, or `gmsk clean-bvals ...` (or `gmsk-estimate`, `gmsk-estimate-noiseless`, `gmsk-powder-average`).
 
-> **Compute requirements & NLS vs. XGBoost**
+> **Runs on a personal PC — no HPC required!**
 >
-> With the v2.0.0 accelerated `NEXI` and `SMEX` solvers (`pip install "graymatter_swissknife[fast]"`), single-subject cortical fits run comfortably on a standard workstation or modern laptop. Multi-core workstations or HPC clusters remain recommended for whole-brain `SANDIX` fits and large multi-subject cohorts.
+> With the v2.0+ accelerated Numba solvers (`pip install "graymatter_swissknife[fast]"`), full single-subject fits run in **under a minute to a few minutes on a standard personal desktop or laptop** — no cluster or GPU needed (an HPC is only helpful for large multi-subject cohorts).
 >
-> **NLS** is the recommended method for unbiased parameter estimation. **XGBoost** is useful for rapid cohort-level inference (minutes across many subjects sharing the exact same protocol), but its accuracy depends closely on matching the training noise distribution and protocol.
+> Typical **fit times (grid search + NLS + error recomputation)** measured on real human multi-shell dMRI data (2.0 mm isotropic, Rician-corrected `*RiceMean`, 24-core personal PC; ~2–3× longer on an 8-core laptop):
+>
+> | Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
+> | :--- | :---: | :---: |
+> | **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
+> | **`SandiRiceMean`** | **~45 s – 1.5 min** | **~2 – 3.5 min** |
+> | **`SmexRiceMean`** | **~1 – 3.5 min** | **~3.5 – 9 min** |
+> | **`SandixRiceMean`** | **~2 – 4 min** *(even faster with `nls_optimizer='trf'`)* | **~5 – 10 min** |
+>
+> **NLS** is the recommended method for unbiased parameter estimation. **XGBoost** remains available (`pip install "graymatter_swissknife[ml]"`) for rapid cohort-level inference across many subjects sharing the exact same protocol.
 
 
 ### Fast XGBoost Estimation (Artificial Intelligence)

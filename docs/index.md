@@ -37,7 +37,7 @@ Requires **Python ≥ 3.11**.
     pip install "graymatter_swissknife[fast]"
     ```
 
-    Installs `numba` for maximum throughput across `NEXI`, `SMEX`, `NEXI-Dot`, `SANDI`, `SANDIX`, and Rician grid search (~140–370× faster forward kernels). Add `[all]` instead of `[fast]` if you also use optional XGBoost fitting.
+    Installs `numba` for maximum throughput across `NEXI`, `SMEX`, `NEXI-Dot`, `SANDI`, `SANDIX`, and Rician grid search — fitting a full 2 mm human cortex takes **~35 s to 4 min on a personal PC** (no HPC required). Add `[all]` instead of `[fast]` if you also use optional XGBoost fitting.
 
 === "Standard (pure NumPy / SciPy)"
 

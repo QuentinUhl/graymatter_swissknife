@@ -1,9 +1,12 @@
 # Changelog & Migration Guide
 
-## v2.0.1
+## Unreleased
 
-- Embedded the updated gray matter models overview diagram (`gm_models.png`) in `README.md` and switched README image links to absolute raw GitHub URLs so both the logo and diagram render cleanly on PyPI and GitHub.
-- Added `actions/configure-pages@v5` to the MkDocs deployment workflow.
+- **Accelerated `SANDI` & `SANDIX` (fused Murday–Cotts sphere kernel)**:
+    - Precomputed spherical Bessel roots/weights and added fused Numba/NumPy kernels in `scipy_sphere.py` (exact to `< 1e-14`, ~10× faster sphere signal + derivative evaluation).
+    - Eliminated duplicate `erf`/`exp` evaluations in `scipy_sandi.py`, removed intermediate array copies in `scipy_sandix.py`, and added a 1D contiguous fast-path in `smex_fast.py` — speeding up `SandiRiceMean` by **~2.7×** and `SandixRiceMean` by **~2.5×** (**~2.8×** with `nls_optimizer="trf"`).
+- **Documentation & README**:
+    - Embedded the updated gray matter models overview diagram (`gm_models.png`) in `README.md` with PyPI-safe raw GitHub URLs and added real-world personal-PC runtime benchmarks (showing no HPC is required for single-subject fits).
 
 ## v2.0.0
 
