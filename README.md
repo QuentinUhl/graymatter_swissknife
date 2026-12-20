@@ -112,9 +112,15 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 > **NLS** is the recommended method for unbiased parameter estimation. **XGBoost** remains available (`pip install "graymatter_swissknife[ml]"`) for rapid cohort-level inference across many subjects sharing the exact same protocol.
 
 
+---
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/dmlc/dmlc.github.io/master/img/logo-m/xgboost.png" alt="XGBoost logo" width="220">
+</div>
+
 ### Fast XGBoost Estimation (Artificial Intelligence)
 
-The Non-Linear Least Squares method is preferred for the most accurate estimates. However, this method takes a long time to fit. For the analysis of extensive cohorts, we propose employing an XGBoost model to learn the microstructure model on the given parameter limits, then applying this trained XGBoost model to the entire cohort. For example, employing this approach enables the execution of a NEXI analysis on an entire cohort within a timeframe of less than **10 minutes**, provided that the scan parameters remain consistent across the cohort. To achieve this, we use the following arguments:
+The Non-Linear Least Squares method is preferred for the most accurate, unbiased estimates. For very large cohorts sharing the exact same scan protocol, we also provide an optional XGBoost estimator (`pip install "graymatter_swissknife[ml]"`) trained on the forward model over the chosen parameter bounds and then applied across the entire cohort in minutes. To achieve this, use the following arguments:
 
 `optimization_method`: To use XGBoost, set this setting to `'xgboost'`. The default is `'nls'`.
 
@@ -151,6 +157,14 @@ Additionally, you need to compute another noisemap using only the small b-values
 Furthermore, you can provide a mask of grey matter tissue if available. This mask can be used to restrict the processing to specific regions of interest. If a mask is not provided, the algorithms will be applied to the entire image, voxel by voxel, as long as there are no NaN values present.
 
 To compute a grey matter mask, one common approach involves using a T1 image, [FastSurfer](https://deep-mi.org/research/fastsurfer/), and performing registration to the diffusion (b = 0 ms/µm²) space. However, you can choose any other method to compute a grey matter mask.
+
+---
+
+<div align="center">
+<a href="https://wp.unil.ch/mic-map/">
+<img src="https://raw.githubusercontent.com/QuentinUhl/graymatter_swissknife/main/docs/assets/micmap_logo.png" alt="Microstructure Mapping Lab (CHUV / UNIL)" width="260">
+</a>
+</div>
 
 ## Citation
 
