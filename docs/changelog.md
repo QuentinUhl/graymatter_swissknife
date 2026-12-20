@@ -1,10 +1,13 @@
 # Changelog & Migration Guide
 
-## Unreleased
+## v2.0.1
 
 - **Accelerated `SANDI` & `SANDIX` (fused Murday–Cotts sphere kernel)**:
     - Precomputed spherical Bessel roots/weights and added fused Numba/NumPy kernels in `scipy_sphere.py` (exact to `< 1e-14`, ~10× faster sphere signal + derivative evaluation).
-    - Eliminated duplicate `erf`/`exp` evaluations in `scipy_sandi.py`, removed intermediate array copies in `scipy_sandix.py`, and added a 1D contiguous fast-path in `smex_fast.py` — speeding up `SandiRiceMean` by **~2.7×** and `SandixRiceMean` by **~2.5×** (**~2.8×** with `nls_optimizer="trf"`).
+    - Eliminated duplicate `erf`/`exp` evaluations in `scipy_sandi.py`, removed intermediate array copies in `scipy_sandix.py`, and added a 1D contiguous fast-path in `smex_fast.py` — speeding up `SandiRiceMean` by **~2.3–2.7×** and `SandixRiceMean` by **~1.6–2.4×** (up to **2.4×** with `nls_optimizer="trf"`).
+- **Centralized `models/legacy/` subpackage & equivalence test suite**:
+    - Preserved all frozen `v1.4.3` SciPy reference implementations (`NEXI`, `NEXI-Dot`, `SMEX`, `sphere`, `rice_mean`, `SANDI`, `SANDIX`) under `graymatter_swissknife.models.legacy` (with backward-compatible re-export in `NEXI/functions/scipy_smex_legacy.py`).
+    - Added `tests/graymatter_swissknife/models/test_v2_vs_legacy.py` verifying mathematical equivalence and numerical/bug-fix superiority of every `v2.x` solver against `v1.4.3`.
 - **Documentation & README**:
     - Embedded the updated gray matter models overview diagram (`gm_models.png`) in `README.md` with PyPI-safe raw GitHub URLs and added real-world personal-PC runtime benchmarks (showing no HPC is required for single-subject fits).
 

@@ -105,9 +105,9 @@ estimate_model(model_name, dwi_path, bvals_path, delta_path, small_delta, lowb_n
 > | Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
 > | :--- | :---: | :---: |
 > | **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
-> | **`SandiRiceMean`** | **~45 s – 1.5 min** | **~2 – 3.5 min** |
-> | **`SmexRiceMean`** | **~1 – 3.5 min** | **~3.5 – 9 min** |
-> | **`SandixRiceMean`** | **~2 – 4 min** *(even faster with `nls_optimizer='trf'`)* | **~5 – 10 min** |
+> | **`SandiRiceMean`** | **~1 – 1.5 min** | **~3 – 3.5 min** |
+> | **`SmexRiceMean`** | **~1.5 – 2.5 min** | **~3.5 – 5.5 min** |
+> | **`SandixRiceMean`** | **~3 – 6 min** *(~3 – 5 min with `nls_optimizer='trf'`)* | **~7 – 14 min** *(~7 – 11 min with `'trf'`)* |
 >
 > **NLS** is the recommended method for unbiased parameter estimation. **XGBoost** remains available (`pip install "graymatter_swissknife[ml]"`) for rapid cohort-level inference across many subjects sharing the exact same protocol.
 

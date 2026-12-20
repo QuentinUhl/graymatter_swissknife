@@ -45,9 +45,11 @@ In [smex_fast.py](https://github.com/QuentinUhl/graymatter_swissknife/blob/main/
 3. **Exact analytical Fréchet Jacobian**: replaces the truncated 6-term BCH/Lie expansion of `scipy_smex_legacy.py` (which diverged at large $b D_i$), giving machine-consistent gradients for `L-BFGS-B`, `TRF`, and `LM`.
 4. **Batched grid-search evaluation**: optional `numba` JIT gives **~150–270× speedup** over legacy `SMEX`; the pure-NumPy fallback is **~30–50× faster** and numerically identical.
 
-### Preserving Legacy `SMEX`
+### Preserving Legacy `v1.4.3` Implementations (`models/legacy/`)
 
-To reproduce pre-v2.0.0 results exactly, select the legacy backend explicitly:
+All frozen pre-v2.0.0 (`v1.4.3`) SciPy reference solvers (`scipy_nexi_legacy`, `scipy_nexi_dot_legacy`, `scipy_smex_legacy`, `scipy_sphere_legacy`, `rice_mean_legacy`, `scipy_sandi_legacy`, `scipy_sandix_legacy`) are centralized in `graymatter_swissknife.models.legacy` and continuously verified against the `v2.x` solvers in `tests/graymatter_swissknife/models/test_v2_vs_legacy.py` (checking both machine-level equivalence and bug/Jacobian/speed improvements).
+
+To reproduce pre-v2.0.0 `SMEX` runs explicitly:
 
 ```python
 from graymatter_swissknife import estimate_model
@@ -76,6 +78,6 @@ Measured with `graymatter_swissknife[fast]` on real 2.0 mm isotropic human multi
 | Model | Cortex (~60–73k voxels) | Whole brain (~150–170k voxels) |
 | :--- | :---: | :---: |
 | **`NexiRiceMean`** | **~35 s – 1 min** | **~1.5 – 2 min** |
-| **`SandiRiceMean`** | **~45 s – 1.5 min** | **~2 – 3.5 min** |
-| **`SmexRiceMean`** | **~1 – 3.5 min** | **~3.5 – 9 min** |
-| **`SandixRiceMean`** | **~2 – 4 min** *(even faster with `nls_optimizer="trf"`)* | **~5 – 10 min** |
+| **`SandiRiceMean`** | **~1 – 1.5 min** | **~3 – 3.5 min** |
+| **`SmexRiceMean`** | **~1.5 – 2.5 min** | **~3.5 – 5.5 min** |
+| **`SandixRiceMean`** | **~3 – 6 min** *(~3 – 5 min with `nls_optimizer="trf"`)* | **~7 – 14 min** *(~7 – 11 min with `"trf"`)* |
